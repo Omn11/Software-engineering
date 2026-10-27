@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../../../Downloads/pmw"
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "Software-engineering"
+	}
+}
