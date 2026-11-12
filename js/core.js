@@ -188,6 +188,7 @@ App.state = (function () {
       description: (fields.description || "").trim(),
       priority: fields.priority || "medium",
       dueDate: fields.dueDate || null,
+      reminderAt: fields.reminderAt || null,
       completed: false,
       completedOn: null,
       createdAt: Date.now()
@@ -288,8 +289,22 @@ App.state = (function () {
       amount: Number(fields.amount),
       description: String(fields.description).trim(),
       date: fields.date || App.dates.today(),
+      category: fields.category || "Other",
       createdAt: Date.now()
     });
+    commit();
+  }
+
+  // US25 Edit or Delete an Expense.
+  function updateExpense(expenseId, changes) {
+    data.expenses = data.expenses.map(function (e) {
+      return e.id === expenseId ? Object.assign({}, e, changes) : e;
+    });
+    commit();
+  }
+
+  function deleteExpense(expenseId) {
+    data.expenses = data.expenses.filter(function (e) { return e.id !== expenseId; });
     commit();
   }
 
@@ -402,6 +417,8 @@ App.state = (function () {
     setBudget: setBudget,
     deleteBudget: deleteBudget,
     addExpense: addExpense,
+    updateExpense: updateExpense,
+    deleteExpense: deleteExpense,
     addNote: addNote,
     updateNote: updateNote,
     deleteNote: deleteNote,

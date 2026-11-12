@@ -87,7 +87,7 @@ App.views = (function () {
     { key: "budget", name: "Budget", blurb: "Set a spending limit." },
     { key: "expenses", name: "Expenses", blurb: "Record what you spend." },
     { key: "notes", name: "Notes", blurb: "Keep short written notes." },
-    { key: "reminders", name: "Reminders", blurb: "Available in a later version.", disabled: true }
+    { key: "reminders", name: "Reminders", blurb: "Get browser alerts for task reminders." }
   ];
 
   function onboarding() {
@@ -230,43 +230,56 @@ App.views = (function () {
      US07, US08, US09, and the way into US04.                           */
   function tasks() {
     var d = S.get();
-    var sorted = sortTasks(d.tasks);
-    var late = sorted.filter(function (t) { return !t.completed && D.overdue(t.dueDate); });
-    var open = sorted.filter(function (t) { return !t.completed && !D.overdue(t.dueDate); });
-    var done = sorted.filter(function (t) { return t.completed; });
-
     var node = el("div.pad");
+    var controls = el("div.stack");
+    var search = ui.input({ placeholder: "Search tasks by title or description", "aria-label": "Search tasks" });
+    var filter = el("select.input", { "aria-label": "Filter tasks" }, [
+      el("option", { value: "all", text: "All tasks" }),
+      el("option", { value: "open", text: "Open tasks" }),
+      el("option", { value: "completed", text: "Completed tasks" }),
+      el("option", { value: "overdue", text: "Overdue tasks" })
+    ]);
+    var sort = el("select.input", { "aria-label": "Sort tasks" }, [
+      el("option", { value: "due", text: "Sort: Due date" }),
+      el("option", { value: "priority", text: "Sort: Priority" }),
+      el("option", { value: "title", text: "Sort: Title A-Z" })
+    ]);
+    controls.appendChild(ui.field("Search", search));
+    controls.appendChild(ui.field("Filter", filter));
+    controls.appendChild(ui.field("Sort", sort));
+    node.appendChild(controls);
+    var results = el("div");
+    node.appendChild(results);
 
-    if (d.tasks.length === 0) {
-      node.appendChild(ui.emptyState(
-        "No tasks yet",
-        "Use the button in the corner to add the first one. A title is all you need."
-      ));
-      return node;
+    function paint() {
+      ui.clear(results);
+      var query = search.value.trim().toLowerCase();
+      var list = d.tasks.filter(function (t) {
+        var matches = (t.title + " " + (t.description || "")).toLowerCase().indexOf(query) !== -1;
+        if (!matches) return false;
+        if (filter.value === "open") return !t.completed;
+        if (filter.value === "completed") return t.completed;
+        if (filter.value === "overdue") return !t.completed && D.overdue(t.dueDate);
+        return true;
+      });
+      list.sort(function (a, b) {
+        if (sort.value === "title") return a.title.localeCompare(b.title);
+        if (sort.value === "priority") return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+        var ad = a.dueDate || "9999-99-99", bd = b.dueDate || "9999-99-99";
+        if (ad !== bd) return ad < bd ? -1 : 1;
+        return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+      });
+      if (!list.length) {
+        results.appendChild(ui.emptyState("No matching tasks", "Try a different search or filter."));
+        return;
+      }
+      results.appendChild(ui.sectionLabel("Tasks (" + list.length + ")"));
+      list.forEach(function (t) { results.appendChild(taskRow(t)); });
     }
-
-    // US09 Overdue Task Identification: overdue work is grouped at the top
-    // so it cannot be missed, not just badged in place.
-    if (late.length) {
-      node.appendChild(ui.sectionLabel("Overdue (" + late.length + ")"));
-      late.forEach(function (t) { node.appendChild(taskRow(t)); });
-    }
-
-    node.appendChild(ui.sectionLabel("Open"));
-    if (open.length === 0) {
-      node.appendChild(el("p.body", { text: "Nothing else is open." }));
-    } else {
-      open.forEach(function (t) { node.appendChild(taskRow(t)); });
-    }
-
-    if (done.length) {
-      node.appendChild(ui.sectionLabel("Completed"));
-      done.forEach(function (t) { node.appendChild(taskRow(t)); });
-    }
-
-    node.appendChild(ui.laterNote(
-      "Searching, filtering and sorting the list come in a later version."
-    ));
+    search.addEventListener("input", paint);
+    filter.addEventListener("change", paint);
+    sort.addEventListener("change", paint);
+    paint();
     return node;
   }
 
@@ -286,6 +299,7 @@ App.views = (function () {
         value: existing ? existing.description : ""
       });
 
+      var reminderInput = ui.input({ type: "datetime-local", value: existing && existing.reminderAt ? existing.reminderAt : "" });
       var priority = existing ? existing.priority : "medium";
       var priorityRow = el("div");
       function paintPriority() {
@@ -317,7 +331,8 @@ App.views = (function () {
         var fields = {
           title: title,
           description: descInput.value.trim(),
-          priority: priority
+          priority: priority,
+          reminderAt: reminderInput.value || null
         };
         if (existing) {
           if (due !== "keep") fields.dueDate = resolveDue(due);
@@ -325,6 +340,9 @@ App.views = (function () {
         } else {
           fields.dueDate = resolveDue(due);
           S.addTask(fields);
+        }
+        if (fields.reminderAt && window.Notification && Notification.permission === "default") {
+          Notification.requestPermission();
         }
         close();
       }
@@ -337,6 +355,7 @@ App.views = (function () {
       body.appendChild(ui.field("Description", descInput, "Optional."));
       body.appendChild(ui.field("Priority", priorityRow));
       body.appendChild(ui.field("Due date", dueRow));
+      body.appendChild(ui.field("Reminder", reminderInput, "Optional. Keep the app open and allow browser notifications for alerts."));
       body.appendChild(ui.button(existing ? "Save changes" : "Save task", save));
     });
   }
@@ -365,6 +384,7 @@ App.views = (function () {
       el("p.body", {
         text: task.description ? task.description : "No description was added."
       }),
+      task.reminderAt ? el("p.meta", { text: "Reminder: " + new Date(task.reminderAt).toLocaleString() }) : null,
       el("div.stack", {}, [
         ui.button(
           task.completed ? "Reopen task" : "Mark complete",
@@ -542,26 +562,38 @@ App.views = (function () {
     }
 
     if (d.modules.expenses) {
-      node.appendChild(ui.sectionLabel("Recorded expenses"));
+      node.appendChild(ui.sectionLabel("Expense history"));
+      var categoryTotals = {};
+      d.expenses.forEach(function (e) { categoryTotals[e.category || "Other"] = (categoryTotals[e.category || "Other"] || 0) + e.amount; });
+      if (summary) {
+        node.appendChild(el("div.card", {}, [
+          el("p.card-strong", { text: "Budget comparison" }),
+          el("p.body", { text: ui.money(summary.spent) + " spent of " + ui.money(summary.amount) + "; " + ui.money(summary.remaining) + " remaining." }),
+          meter(summary.ratio, summary.remaining < 0)
+        ]));
+      }
+      Object.keys(categoryTotals).sort().forEach(function (cat) {
+        node.appendChild(el("p.meta", { text: cat + ": " + ui.money(categoryTotals[cat]) }));
+      });
       if (d.expenses.length === 0) {
-        node.appendChild(ui.emptyState(
-          "Nothing recorded yet",
-          "Use the button in the corner to record what you spend."
-        ));
+        node.appendChild(ui.emptyState("Nothing recorded yet", "Use the button in the corner to record what you spend."));
       } else {
-        d.expenses.slice(0, 20).forEach(function (e) {
-          node.appendChild(el("div.row", {}, [
-            el("div.row-body", {}, [
-              el("p.row-title", { text: e.description }),
-              el("p.row-meta", { text: D.format(e.date) })
+        d.expenses.slice().sort(function (a,b) { return b.date.localeCompare(a.date) || b.createdAt-a.createdAt; }).forEach(function (e) {
+          node.appendChild(el("div.card", {}, [
+            el("div.head-row", {}, [
+              el("div.row-body", {}, [
+                el("p.card-strong", { text: e.description }),
+                el("p.row-meta", { text: D.format(e.date) + " · " + (e.category || "Other") })
+              ]),
+              el("span.row-amount", { text: ui.money(e.amount) })
             ]),
-            el("span.row-amount", { text: ui.money(e.amount) })
+            el("div.row-actions", {}, [
+              el("button.link", { type: "button", text: "Edit", onclick: function () { expenseForm(e.id); } }),
+              el("button.link.is-danger", { type: "button", text: "Delete", onclick: function () { ui.confirmThen("Delete this expense?", function () { S.deleteExpense(e.id); }); } })
+            ])
           ]));
         });
       }
-      node.appendChild(ui.laterNote(
-        "Spending categories, editing an expense and a full history come in a later version."
-      ));
     }
 
     return node;
@@ -606,18 +638,29 @@ App.views = (function () {
   }
 
   /* US23 Record an Expense. */
-  function expenseForm() {
-    ui.openSheet("Record expense", function (body, close) {
-      var amountInput = ui.input({ placeholder: "62.40", inputmode: "decimal" });
-      var whatInput = ui.input({ placeholder: "Groceries" });
+  function expenseForm(expenseId) {
+    var existing = expenseId ? S.get().expenses.filter(function (e) { return e.id === expenseId; })[0] : null;
+    ui.openSheet(existing ? "Edit expense" : "Record expense", function (body, close) {
+      var amountInput = ui.input({ placeholder: "62.40", inputmode: "decimal", value: existing ? String(existing.amount) : "" });
+      var whatInput = ui.input({ placeholder: "Groceries", value: existing ? existing.description : "" });
+      var category = existing ? (existing.category || "Other") : "Food";
+      var categoryRow = el("div");
+      function paintCategory() { ui.clear(categoryRow).appendChild(ui.choiceRow([
+        {label:"Food",value:"Food"},{label:"Transport",value:"Transport"},{label:"Bills",value:"Bills"},{label:"Shopping",value:"Shopping"},{label:"Health",value:"Health"},{label:"Education",value:"Education"},{label:"Other",value:"Other"}
+      ], category, function (v) { category = v; paintCategory(); })); }
+      paintCategory();
 
-      var when = "today";
+      var when = existing && existing.date === D.shift(-1) ? "yesterday" : "today";
       var whenRow = el("div");
       function paintWhen() {
-        ui.clear(whenRow).appendChild(ui.choiceRow([
+        var choices = [
           { label: "Today", value: "today" },
           { label: "Yesterday", value: "yesterday" }
-        ], when, function (v) { when = v; paintWhen(); }));
+        ];
+        if (existing && existing.date !== D.today() && existing.date !== D.shift(-1)) {
+          choices.unshift({ label: "Keep " + D.format(existing.date), value: "keep" });
+        }
+        ui.clear(whenRow).appendChild(ui.choiceRow(choices, when, function (v) { when = v; paintWhen(); }));
       }
       paintWhen();
 
@@ -626,11 +669,9 @@ App.views = (function () {
         var what = whatInput.value.trim();
         if (!isFinite(amount) || amount <= 0) { amountInput.focus(); return; }
         if (!what) { whatInput.focus(); return; }
-        S.addExpense({
-          amount: amount,
-          description: what,
-          date: when === "today" ? D.today() : D.shift(-1)
-        });
+        var fields = { amount: amount, description: what, category: category, date: when === "keep" && existing ? existing.date : (when === "today" ? D.today() : D.shift(-1)) };
+        if (existing) S.updateExpense(existing.id, fields);
+        else S.addExpense(fields);
         close();
       }
 
@@ -640,8 +681,9 @@ App.views = (function () {
 
       body.appendChild(ui.field("Amount", amountInput));
       body.appendChild(ui.field("What was it for?", whatInput));
-      body.appendChild(ui.field("When", whenRow, "Picking any date comes in a later version."));
-      body.appendChild(ui.button("Save expense", save));
+      body.appendChild(ui.field("Category", categoryRow));
+      body.appendChild(ui.field("When", whenRow));
+      body.appendChild(ui.button(existing ? "Save changes" : "Save expense", save));
     });
   }
 
@@ -650,33 +692,27 @@ App.views = (function () {
   function notes() {
     var d = S.get();
     var node = el("div.pad");
-
-    if (d.notes.length === 0) {
-      node.appendChild(ui.emptyState(
-        "No notes yet",
-        "Use the button in the corner to write the first one."
-      ));
-      return node;
+    var search = ui.input({ placeholder: "Search notes by title or content", "aria-label": "Search notes" });
+    var results = el("div");
+    node.appendChild(ui.field("Search notes", search));
+    node.appendChild(results);
+    function paint() {
+      ui.clear(results);
+      var q = search.value.trim().toLowerCase();
+      var matches = d.notes.filter(function (n) { return (n.title + " " + (n.body || "")).toLowerCase().indexOf(q) !== -1; });
+      if (!matches.length) {
+        results.appendChild(ui.emptyState(d.notes.length ? "No matching notes" : "No notes yet", d.notes.length ? "Try another search term." : "Use the button in the corner to write the first one."));
+        return;
+      }
+      matches.forEach(function (n) {
+        results.appendChild(el("div.card.is-clickable", {
+          role: "button", tabindex: "0", onclick: function () { noteForm(n.id); },
+          onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); noteForm(n.id); } }
+        }, [el("p.card-strong", { text: n.title }), n.body ? el("p.note-body", { text: n.body }) : null]));
+      });
     }
-
-    d.notes.forEach(function (n) {
-      node.appendChild(el("div.card.is-clickable", {
-        role: "button",
-        tabindex: "0",
-        onclick: function () { noteForm(n.id); },
-        onkeydown: function (e) {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            noteForm(n.id);
-          }
-        }
-      }, [
-        el("p.card-strong", { text: n.title }),
-        n.body ? el("p.note-body", { text: n.body }) : null
-      ]));
-    });
-
-    node.appendChild(ui.laterNote("Searching notes comes in a later version."));
+    search.addEventListener("input", paint);
+    paint();
     return node;
   }
 

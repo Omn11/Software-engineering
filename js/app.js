@@ -123,9 +123,29 @@ App.app = (function () {
     root.appendChild(nav);
   }
 
+  // US33: browser notifications are checked while this page is open.
+  // There is intentionally no claim of background delivery when the page closes.
+  function checkReminders() {
+    if (!window.Notification || Notification.permission !== "granted") return;
+    var now = Date.now();
+    var d = S.get();
+    d.tasks.forEach(function (task) {
+      if (task.completed || !task.reminderAt) return;
+      if (new Date(task.reminderAt).getTime() <= now) {
+        var key = "personal-manager:reminded:" + task.id + ":" + task.reminderAt;
+        if (!window.sessionStorage.getItem(key)) {
+          try { new Notification("Task reminder", { body: task.title }); } catch (e) {}
+          window.sessionStorage.setItem(key, "1");
+        }
+      }
+    });
+  }
+
   function start() {
     S.subscribe(render);
     render();
+    window.setInterval(checkReminders, 15000);
+    checkReminders();
   }
 
   return { start: start, go: go, openTask: openTask, render: render };
