@@ -177,6 +177,16 @@ App.state = (function () {
     commit();
   }
 
+  // US37 Remove a Module
+  function setModuleEnabled(moduleKey, enabled) {
+    if (moduleKey === "tasks") return;
+    // Ignore module names that do not exist.
+    if (!Object.prototype.hasOwnProperty.call(data.modules, moduleKey)) return;
+
+    data.modules[moduleKey] = !!enabled;
+    commit();
+  }
+
   /* --- tasks --------------------------------------------------------- */
 
   // US01 Quick Task Creation, US02 Add Task Details,
@@ -396,6 +406,160 @@ App.state = (function () {
     };
   }
 
+  // US13 View Progress Summary.
+  // Only includes information from modules enabled by the user.
+  function progressSummary() {
+    var today = App.dates.today();
+    var monthStart = App.dates.monthStart();
+    var week = App.dates.weekKeys();
+
+    var totalTasks = data.tasks.length;
+    var completedTasks = data.tasks.filter(function (t) {
+      return t.completed;
+    }).length;
+
+    var openTasks = totalTasks - completedTasks;
+    var overdueTasks = data.tasks.filter(function (t) {
+      return !t.completed && t.dueDate && t.dueDate < today;
+    }).length;
+
+    var taskStats = {
+      total: totalTasks,
+      completed: completedTasks,
+      open: openTasks,
+      overdue: overdueTasks,
+      completionRate: totalTasks > 0
+        ? Math.round((completedTasks / totalTasks) * 100)
+        : 0
+    };
+
+    var habitStats = null;
+
+    if (data.modules.habits) {
+      var habitCompletions = 0;
+      var habitCompletionsThisWeek = 0;
+      var weeklyTarget = 0;
+      var habitsOnTrack = 0;
+
+      data.habits.forEach(function (habit) {
+        var completions = Array.isArray(habit.completions)
+          ? habit.completions
+          : [];
+
+        habitCompletions += completions.length;
+
+        var progress = habitProgress(habit);
+
+        habitCompletionsThisWeek += progress.doneThisWeek;
+        weeklyTarget += progress.target;
+
+        if (progress.met) {
+          habitsOnTrack++;
+        }
+      });
+
+      habitStats = {
+        total: data.habits.length,
+        totalCompletions: habitCompletions,
+        completionsThisWeek: habitCompletionsThisWeek,
+        weeklyTarget: weeklyTarget,
+        habitsOnTrack: habitsOnTrack,
+        weeklyRate: weeklyTarget > 0
+          ? Math.round((habitCompletionsThisWeek / weeklyTarget) * 100)
+          : 0
+      };
+    }
+
+    var expenseStats = null;
+
+    if (data.modules.expenses) {
+      var monthExpenses = data.expenses.filter(function (expense) {
+        return expense.date >= monthStart && expense.date <= today;
+      });
+
+      var monthTotal = monthExpenses.reduce(function (sum, expense) {
+        return sum + Number(expense.amount || 0);
+      }, 0);
+
+      var allTimeTotal = data.expenses.reduce(function (sum, expense) {
+        return sum + Number(expense.amount || 0);
+      }, 0);
+
+      expenseStats = {
+        countThisMonth: monthExpenses.length,
+        totalThisMonth: monthTotal,
+        totalAllTime: allTimeTotal
+      };
+    }
+
+    return {
+      tasks: taskStats,
+      habits: habitStats,
+      expenses: expenseStats,
+      budget: data.modules.budget ? budgetSummary() : null,
+      notes: data.modules.notes ? data.notes.length : null
+    };
+  }
+    /* --- US45 Manage Stored Data -------------------------------------- */
+
+  // Export all saved application data as a JSON backup.
+  function exportData() {
+    return JSON.stringify({
+      app: "Personal Manager",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: data
+    }, null, 2);
+  }
+
+  // Import a previously exported backup.
+  // Validate the backup before replacing the user's current information.
+  function importData(backup) {
+    if (
+      !backup ||
+      backup.app !== "Personal Manager" ||
+      backup.version !== 1 ||
+      !backup.data ||
+      typeof backup.data !== "object"
+    ) {
+      throw new Error("This is not a valid Personal Manager backup.");
+    }
+
+    var incoming = backup.data;
+
+    if (
+      typeof incoming.setupComplete !== "boolean" ||
+      !incoming.modules ||
+      typeof incoming.modules !== "object" ||
+      !Array.isArray(incoming.tasks) ||
+      !Array.isArray(incoming.habits) ||
+      !Array.isArray(incoming.expenses) ||
+      !Array.isArray(incoming.notes) ||
+      (incoming.budget !== null &&
+       typeof incoming.budget !== "object")
+    ) {
+      throw new Error("The backup file contains invalid application data.");
+    }
+
+    var next = App.storage.blank();
+
+    Object.keys(next).forEach(function (key) {
+      if (incoming[key] !== undefined) {
+        next[key] = incoming[key];
+      }
+    });
+
+    next.modules = Object.assign(
+      App.storage.blank().modules,
+      incoming.modules
+    );
+
+    data = next;
+    commit();
+
+    return true;
+  }
+
   function reset() {
     App.storage.clear();
     data = App.storage.blank();
@@ -404,8 +568,11 @@ App.state = (function () {
 
   return {
     get: get,
+    exportData: exportData,
+    importData: importData,
     subscribe: subscribe,
     setModules: setModules,
+    setModuleEnabled: setModuleEnabled,
     addTask: addTask,
     updateTask: updateTask,
     deleteTask: deleteTask,
@@ -424,6 +591,7 @@ App.state = (function () {
     deleteNote: deleteNote,
     budgetSummary: budgetSummary,
     habitProgress: habitProgress,
+    progressSummary: progressSummary,
     reset: reset,
     FREQUENCY_LABELS: {
       daily: "Every day",

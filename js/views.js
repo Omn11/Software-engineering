@@ -127,6 +127,155 @@ App.views = (function () {
     ]);
   }
 
+  /* US37 Remove a Module.Allows users to enable or disable modules without deleting their data.*/
+
+  function moduleSettings() {
+    var modules = S.get().modules;
+    var list = el("div.module-list");
+
+    MODULE_LIST.forEach(function (m) {
+      var on = m.locked ? true : !!modules[m.key];
+
+      list.appendChild(el("button.module" + (on ? "" : ".is-disabled"), {
+        type: "button",
+        disabled: !!m.locked,
+        "aria-pressed": String(on),
+        onclick: function () {
+          S.setModuleEnabled(m.key, !on);
+        }
+      }, [
+        el("span.module-text", {}, [
+          el("span.module-name", { text: m.name }),
+          el("span.module-blurb", {
+            text: m.locked
+              ? "This module is always enabled."
+              : m.blurb
+          })
+        ]),
+        el("span.switch" + (on ? ".is-on" : ""), {}, [
+          el("span.knob")
+        ])
+      ]));
+    });
+
+    return el("div.pad", {}, [
+      el("h1.title", { text: "Manage modules" }),
+      el("p.body", {
+        text: "Turn modules on or off whenever you want. Your saved information will be kept when a module is disabled."
+      }),
+      list,
+      storedDataSettings(),
+      ui.button("Back to Home", function () {
+        App.app.go("dashboard");
+      })
+    ]);
+  }
+
+  /* US45 Manage Stored Data */
+  function storedDataSettings() {
+    var section = el("div.card");
+
+    section.appendChild(ui.sectionLabel("Manage stored data"));
+
+    section.appendChild(el("p.body", {
+      text: "Back up your information, restore a previous backup, or permanently delete your stored application data."
+    }));
+
+    // Export backup
+    section.appendChild(ui.button("Export data", function () {
+      try {
+        var backup = S.exportData();
+
+        var blob = new Blob([backup], {
+          type: "application/json"
+        });
+
+        var url = URL.createObjectURL(blob);
+        var link = el("a", {
+          href: url,
+          download: "personal-manager-backup-" +
+                    D.today() + ".json"
+        });
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        window.setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+
+      } catch (err) {
+        window.alert("Could not export your data.");
+      }
+    }));
+
+    // Import backup
+    var fileInput = el("input", {
+      type: "file",
+      accept: ".json,application/json",
+      style: "display:none"
+    });
+
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files[0];
+      if (!file) return;
+
+      var reader = new FileReader();
+
+      reader.onload = function () {
+        try {
+          var backup = JSON.parse(reader.result);
+
+          ui.confirmThen(
+            "Importing this backup will replace your current application data. Continue?",
+            function () {
+              try {
+                S.importData(backup);
+                window.alert("Your data was successfully restored.");
+                App.app.go("dashboard");
+              } catch (err) {
+                window.alert(err.message);
+              }
+            }
+          );
+
+        } catch (err) {
+          window.alert("Unable to read this backup file. Please select a valid JSON backup.");
+        }
+
+        fileInput.value = "";
+      };
+
+      reader.onerror = function () {
+        window.alert("Could not read the selected file.");
+        fileInput.value = "";
+      };
+
+      reader.readAsText(file);
+    });
+
+    section.appendChild(fileInput);
+
+    section.appendChild(ui.button("Import data", function () {
+      fileInput.click();
+    }, "ghost"));
+
+    // Delete all stored data
+    section.appendChild(ui.button("Delete all data", function () {
+      ui.confirmThen(
+        "WARNING: This will permanently delete all your tasks, habits, budgets, expenses and notes. This action cannot be undone. Continue?",
+        function () {
+          S.reset();
+          window.alert("All application data has been deleted.");
+        }
+      );
+    }, "danger"));
+
+    return section;
+  }
+
+
   /* ------------------------------------------------------- dashboard ---
      US10 View Dashboard, US11 View Important Tasks,
      US12 View Today's Activities.                                      */
@@ -757,6 +906,146 @@ App.views = (function () {
     });
   }
 
+    /* -------------------------------------------------------- progress ---
+     US13 View Progress Summary.
+     Displays a summary of activity across enabled modules.              */
+  function progressSummary() {
+    var stats = S.progressSummary();
+    var d = S.get();
+    var node = el("div.pad");
+
+    node.appendChild(el("p.body", {
+      text: "Here's an overview of your activity and progress."
+    }));
+
+    /* ------------------------------ task progress ------------------ */
+
+    node.appendChild(ui.sectionLabel("Task progress"));
+
+    node.appendChild(el("div.card", {}, [
+      el("p.amount", {
+        text: stats.tasks.completionRate + "%"
+      }),
+      el("p.meta", {
+        text: "Overall task completion"
+      }),
+      meter(stats.tasks.completionRate / 100, false),
+      el("p.body", {
+        text: stats.tasks.completed + " completed out of " +
+              stats.tasks.total + " tasks."
+      }),
+      el("p.meta", {
+        text: stats.tasks.open + " open  ·  " +
+              stats.tasks.overdue + " overdue"
+      })
+    ]));
+
+    /* ------------------------------ habit progress ----------------- */
+
+    if (stats.habits) {
+      node.appendChild(ui.sectionLabel("Habit progress"));
+
+      node.appendChild(el("div.card", {}, [
+        el("p.amount", {
+          text: stats.habits.completionsThisWeek + " / " +
+                stats.habits.weeklyTarget
+        }),
+        el("p.meta", {
+          text: "Habit completions this week"
+        }),
+        meter(stats.habits.weeklyRate / 100, false),
+        el("p.body", {
+          text: stats.habits.habitsOnTrack + " of " +
+                stats.habits.total + " habits met their weekly target."
+        }),
+        el("p.meta", {
+          text: stats.habits.totalCompletions +
+                " total habit completions recorded."
+        })
+      ]));
+    }
+
+    /* ------------------------------ expense progress --------------- */
+
+    if (stats.expenses) {
+      node.appendChild(ui.sectionLabel("Expense activity"));
+
+      node.appendChild(el("div.card", {}, [
+        el("p.amount", {
+          text: ui.money(stats.expenses.totalThisMonth)
+        }),
+        el("p.meta", {
+          text: "Spent this month"
+        }),
+        el("p.body", {
+          text: stats.expenses.countThisMonth +
+                " expenses recorded this month."
+        }),
+        el("p.meta", {
+          text: "All-time recorded spending: " +
+                ui.money(stats.expenses.totalAllTime)
+        })
+      ]));
+    }
+
+    /* ------------------------------ budget progress ---------------- */
+
+    if (stats.budget) {
+      node.appendChild(ui.sectionLabel("Budget overview"));
+
+      if (stats.budget) {
+        node.appendChild(el("div.card", {}, [
+          el("p.meta", {
+            text: stats.budget.period === "weekly"
+              ? "Weekly budget"
+              : "Monthly budget"
+          }),
+          el("p.amount" +
+             (stats.budget.remaining < 0 ? ".is-over" : ""), {
+            text: ui.money(stats.budget.remaining) + " remaining"
+          }),
+          meter(stats.budget.ratio, stats.budget.remaining < 0),
+          el("p.body", {
+            text: ui.money(stats.budget.spent) + " spent of " +
+                  ui.money(stats.budget.amount) + "."
+          })
+        ]));
+      }
+    }
+
+    /* ------------------------------ notes -------------------------- */
+
+    if (stats.notes !== null) {
+      node.appendChild(ui.sectionLabel("Notes"));
+
+      node.appendChild(el("div.card", {}, [
+        el("p.amount", {
+          text: String(stats.notes)
+        }),
+        el("p.meta", {
+          text: stats.notes === 1 ? "Note saved" : "Notes saved"
+        })
+      ]));
+    }
+
+    /* ------------------------------ no activity -------------------- */
+
+    var hasActivity =
+      stats.tasks.total > 0 ||
+      (stats.habits && stats.habits.totalCompletions > 0) ||
+      (stats.expenses && stats.expenses.countThisMonth > 0) ||
+      (stats.notes !== null && stats.notes > 0);
+
+    if (!hasActivity) {
+      node.appendChild(ui.emptyState(
+        "Your progress starts here",
+        "Complete tasks, track habits, record expenses or create notes to see your activity grow."
+      ));
+    }
+
+    return node;
+  }
+
   return {
     onboarding: onboarding,
     dashboard: dashboard,
@@ -769,6 +1058,9 @@ App.views = (function () {
     budgetForm: budgetForm,
     expenseForm: expenseForm,
     notes: notes,
-    noteForm: noteForm
+    noteForm: noteForm,
+    moduleSettings: moduleSettings,
+    storedDataSettings: storedDataSettings,
+    progressSummary: progressSummary
   };
 })();
