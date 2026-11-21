@@ -29,7 +29,9 @@ App.app = (function () {
     habits: "Habits",
     money: "Money",
     notes: "Notes",
-    taskDetail: "Task"
+    taskDetail: "Task",
+    progress: "Progress Summary",
+    settings: "Settings"
   };
 
   // Which screens offer the round add button, and what it opens.
@@ -63,13 +65,31 @@ App.app = (function () {
     window.scrollTo(0, 0);
   }
 
+  //US13 
+  function openSettings() {
+  ui.openSheet("Menu", function (body, close) {
+    body.appendChild(ui.button("Progress Summary", function () {
+      close();
+      go("progress");
+    }));
+
+    body.appendChild(ui.button("Settings", function () {
+      close();
+      go("settings");
+    }, "ghost"));
+  });
+}
+
   function screenNode() {
     switch (current) {
       case "tasks": return App.views.tasks();
       case "habits": return App.views.habits();
       case "money": return App.views.money();
       case "notes": return App.views.notes();
+      case "progress": return App.views.progressSummary();
       case "taskDetail": return App.views.taskDetail(openTaskId);
+      case "progress": return App.views.progressSummary();
+      case "settings": return App.views.moduleSettings();
       default: return App.views.dashboard();
     }
   }
@@ -88,13 +108,22 @@ App.app = (function () {
 
     // If a module was switched off, do not strand the user on its screen.
     var allowed = visibleTabs().map(function (t) { return t.id; });
-    if (current !== "taskDetail" && allowed.indexOf(current) === -1) {
+    if (current !== "taskDetail" && current !== "progress" && current !== "settings" &&allowed.indexOf(current) === -1) {
       current = "dashboard";
     }
 
-    root.appendChild(el("header.bar", {}, [
-      el("h1.bar-title", { text: TITLES[current] || "Personal Manager" })
-    ]));
+  root.appendChild(el("header.bar", {}, [
+    el("div.head-row", {}, [
+      el("h1.bar-title", { text: TITLES[current] || "Personal Manager" }),
+      el("button.link", {
+        type: "button",
+        text: "Settings ⚙",
+        "aria-label": "Open settings menu",
+        title: "Menu",
+        onclick: openSettings
+      })
+    ])
+  ]));
 
     var main = el("main.main", {}, [screenNode()]);
     root.appendChild(main);
@@ -126,6 +155,7 @@ App.app = (function () {
   // US33: browser notifications are checked while this page is open.
   // There is intentionally no claim of background delivery when the page closes.
   function checkReminders() {
+    if (!S.get().modules.reminders) return;
     if (!window.Notification || Notification.permission !== "granted") return;
     var now = Date.now();
     var d = S.get();
