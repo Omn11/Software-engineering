@@ -1,0 +1,3568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Personal Manager: tasks, habits, budget, expenses and notes in one place. All data stays on your device.">
+  <title>Personal Manager, Sprint 3</title>
+  <style>
+/* ===========================================================================
+   styles.css
+   All the visual tokens live in the :root block. Change a value there and it
+   applies everywhere, which keeps restyling out of the JavaScript files.
+   =========================================================================== */
+
+:root {
+  --ink: #1f2124;
+  --body: #44474c;
+  --muted: #8a8f96;
+  --line: #e2e5e9;
+  --surface: #ffffff;
+  --fill: #f4f6f8;
+  --accent: #2b2f36;
+  --danger: #b3261e;
+
+  --radius: 12px;
+  --radius-lg: 18px;
+  --bar-height: 56px;
+  --nav-height: 62px;
+  --max-width: 520px;
+
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The page may be viewed inside a dark themed container. Tokens are
+   redefined rather than restyling individual rules. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #eef0f3;
+    --body: #c2c7ce;
+    --muted: #8d949d;
+    --line: #353a41;
+    --surface: #1b1e22;
+    --fill: #24282d;
+    --accent: #e8eaee;
+    --danger: #ef9a93;
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"]) .btn { color: #1b1e22; }
+  :root:not([data-theme="light"]) .check.is-done::after,
+  :root:not([data-theme="light"]) .dot.is-on::after { border-color: #1b1e22; }
+  :root:not([data-theme="light"]) .switch.is-on .knob { background: #1b1e22; }
+}
+
+:root[data-theme="dark"] {
+  --ink: #eef0f3;
+  --body: #c2c7ce;
+  --muted: #8d949d;
+  --line: #353a41;
+  --surface: #1b1e22;
+  --fill: #24282d;
+  --accent: #e8eaee;
+  --danger: #ef9a93;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .btn { color: #1b1e22; }
+:root[data-theme="dark"] .check.is-done::after,
+:root[data-theme="dark"] .dot.is-on::after { border-color: #1b1e22; }
+:root[data-theme="dark"] .switch.is-on .knob { background: #1b1e22; }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--fill);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.is-locked { overflow: hidden; }
+
+#app {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--surface);
+  position: relative;
+  padding-bottom: var(--nav-height);
+}
+
+/* ------------------------------------------------------------- bars --- */
+
+.bar {
+  height: var(--bar-height);
+  padding-top: env(safe-area-inset-top, 0px);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 5;
+}
+
+.bar-title { font-size: 17px; font-weight: 700; margin: 0; }
+
+.nav {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--max-width);
+  height: var(--nav-height);
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  z-index: 5;
+}
+
+.nav-item {
+  flex: 1;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.nav-item.is-active {
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 2px 0 var(--ink);
+}
+
+/* ----------------------------------------------------------- layout --- */
+
+.pad { padding: 20px 20px 32px; }
+
+.head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stack { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+
+/* ------------------------------------------------------------- type --- */
+
+.title { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
+.body { font-size: 15px; color: var(--body); margin: 0 0 12px; }
+.meta { font-size: 12px; color: var(--muted); margin: 0; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+.section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 24px 0 10px;
+}
+
+.card-strong { font-size: 16px; font-weight: 700; color: var(--ink); }
+.amount { font-size: 30px; font-weight: 700; margin: 4px 0 8px; }
+.amount.is-over { color: var(--danger); }
+
+/* ------------------------------------------------------------ cards --- */
+
+.card {
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 10px;
+}
+
+.card.is-clickable { cursor: pointer; }
+.card.is-clickable:hover { border-color: var(--muted); }
+
+.note-body {
+  font-size: 14px;
+  color: var(--body);
+  margin: 6px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------- rows --- */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.row:hover { border-color: var(--muted); }
+.row.is-muted .row-title { color: var(--muted); text-decoration: line-through; }
+
+.row-body { flex: 1; min-width: 0; }
+
+.row-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-meta { font-size: 12px; color: var(--muted); margin: 0; }
+.row-meta.is-late { color: var(--danger); font-weight: 700; }
+.row-amount { font-size: 16px; font-weight: 700; }
+
+.row-actions { display: flex; gap: 16px; margin-top: 12px; }
+
+.check {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 6px;
+  border: 1.8px solid var(--muted);
+  background: var(--surface);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+}
+
+.check.is-done { background: var(--accent); border-color: var(--accent); }
+
+.check.is-done::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--danger);
+  border: 1.3px solid var(--danger);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+
+.pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1.3px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 11px;
+}
+
+.pill.is-strong { color: var(--ink); border-color: var(--accent); }
+.pill.is-late { color: var(--danger); border-color: var(--danger); }
+
+.today-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+.chip {
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+/* ------------------------------------------------------------ meter --- */
+
+.meter {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin: 10px 0 8px;
+}
+
+.meter-fill { height: 100%; background: var(--accent); }
+.meter-fill.is-over { background: var(--danger); }
+
+/* ------------------------------------------------------------- week --- */
+
+.week { display: flex; justify-content: space-between; margin: 14px 0 4px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+
+.dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.6px solid var(--muted);
+  background: var(--surface);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+}
+
+.dot.is-on { background: var(--accent); border-color: var(--accent); }
+.dot.is-today { border-color: var(--ink); border-width: 2.4px; }
+.dot:disabled { opacity: 0.35; cursor: default; }
+
+.dot.is-on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 6px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.week-label { font-size: 11px; color: var(--muted); }
+
+/* ---------------------------------------------------------- buttons --- */
+
+.btn {
+  display: block;
+  width: 100%;
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: var(--radius);
+  padding: 13px 16px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+.btn:hover { opacity: 0.88; }
+
+.btn.ghost {
+  background: var(--surface);
+  color: var(--body);
+  border-color: var(--line);
+}
+
+.btn.danger {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: var(--line);
+}
+
+.link {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--body);
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.link.is-danger { color: var(--danger); }
+
+.fab {
+  position: fixed;
+  bottom: calc(var(--nav-height) + 16px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  margin-left: calc(var(--max-width) / 2 - 76px);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 6;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 560px) {
+  .fab { left: auto; right: 20px; margin-left: 0; }
+}
+
+/* ----------------------------------------------------------- inputs --- */
+
+.field { margin-bottom: 20px; }
+.field .section-label { margin: 0 0 8px; }
+
+.input {
+  display: block;
+  width: 100%;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  padding: 11px 12px;
+}
+
+.input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.textarea { min-height: 92px; resize: vertical; }
+
+.choices { display: flex; gap: 8px; }
+
+.choice {
+  flex: 1;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 10px 6px;
+  cursor: pointer;
+}
+
+.choice.is-active {
+  border-color: var(--accent);
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------- modules --- */
+
+.module-list { margin: 24px 0; }
+
+.module {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.module.is-disabled { opacity: 0.45; cursor: default; }
+.module:disabled { cursor: default; }
+.module-text { flex: 1; display: block; }
+.module-name { display: block; font-size: 16px; font-weight: 700; }
+.module-blurb { display: block; font-size: 12px; color: var(--muted); }
+
+.switch {
+  width: 46px;
+  height: 26px;
+  flex: 0 0 46px;
+  border-radius: 13px;
+  border: 1.5px solid var(--muted);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.switch.is-on { background: var(--accent); border-color: var(--accent); justify-content: flex-end; }
+.knob { width: 18px; height: 18px; border-radius: 50%; background: var(--muted); }
+.switch.is-on .knob { background: var(--surface); }
+
+/* ------------------------------------------------------------ sheet --- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 25, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 20;
+}
+
+.sheet {
+  width: 100%;
+  max-width: var(--max-width);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.sheet-title { font-size: 17px; font-weight: 700; margin: 0; }
+
+.sheet-close {
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.sheet-body { padding: 20px 20px 28px; }
+
+/* ------------------------------------------------------------ misc --- */
+
+.empty { padding: 36px 16px; text-align: center; }
+.empty-title { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+.empty-body { font-size: 15px; color: var(--body); margin: 0; }
+
+.later-note {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  margin-top: 24px;
+}
+
+@media (min-width: 561px) {
+  #app { box-shadow: 0 0 0 1px var(--line); }
+}
+
+/* ----------------------------------------------------------- coach --- */
+
+.insight {
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--muted);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+
+.insight.is-attention { border-left-color: var(--danger); }
+.insight.is-suggestion { border-left-color: var(--accent); }
+.insight.is-note { border-left-color: var(--muted); }
+
+.insight-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.insight-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 6px 0 4px;
+}
+
+.insight-body {
+  font-size: 13.5px;
+  color: var(--body);
+  margin: 0;
+}
+
+.insight-suggestion {
+  font-size: 13.5px;
+  color: var(--ink);
+  font-weight: 600;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* =====================================================================
+   Sprint 3 and 4 additions
+   ===================================================================== */
+
+.bar { justify-content: space-between; gap: 12px; }
+
+.bar-action {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--body);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.greeting { margin-top: 2px; }
+
+/* search, filter, sort (US31, US39 to US41) */
+.search { margin-bottom: 12px; }
+.controls { margin-bottom: 8px; }
+.control-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 10px 0 6px;
+}
+.result-count { margin: 14px 0 10px; }
+.choices.wrap { flex-wrap: wrap; }
+.choices.wrap .choice { flex: 0 0 auto; padding: 9px 14px; }
+
+/* reminders (US32 to US34) */
+.bell { font-size: 14px; line-height: 1; }
+.reminder-input { margin-top: 10px; }
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 12px 0 6px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.toggle-row:disabled { opacity: 0.45; cursor: default; }
+.toggle-label { font-size: 15px; font-weight: 600; }
+
+.toast-host {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 480px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  background: var(--accent);
+  color: var(--surface);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.toast-title { font-weight: 700; margin: 0 0 2px; font-size: 14px; }
+.toast-body { margin: 0; font-size: 13px; opacity: 0.85; }
+
+/* money (US24 to US27) */
+.row.is-static { cursor: default; }
+.row.is-static:hover { border-color: var(--line); }
+.card-strong.is-over { color: var(--danger); }
+
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 16px 0 8px;
+}
+
+.compare-status { font-size: 14px; margin: 0 0 12px; color: var(--body); }
+.compare-status.is-over,
+.compare-status.is-ahead { color: var(--danger); font-weight: 600; }
+.cat-row { margin-top: 10px; }
+.cat-name { font-size: 14px; font-weight: 700; }
+.cat-amount { font-size: 12px; color: var(--muted); }
+.cat-row .meter { margin: 6px 0 0; height: 8px; }
+
+/* progress summary (US13) */
+.summary { display: flex; flex-direction: column; gap: 10px; }
+.sum-row { display: flex; align-items: baseline; gap: 12px; }
+.sum-num { font-size: 20px; font-weight: 700; min-width: 64px; }
+.sum-label { font-size: 13px; color: var(--body); }
+
+/* settings (US36 to US46) */
+.settings section { margin-bottom: 8px; }
+.settings .module-list { margin: 8px 0 0; }
+.data-table { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.data-row {
+  display: grid;
+  grid-template-columns: 1fr 60px 60px;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.data-row:last-child { border-bottom: 0; }
+.backup-text { min-height: 140px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.form-error { color: var(--danger); font-size: 13px; font-weight: 600; min-height: 1em; margin: 0 0 4px; }
+
+/* Hidden from view but still reachable by screen readers. Used for the
+   file picker behind Import data (US45). */
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* toasts with an action button (US54 Undo) */
+.toast { display: flex; align-items: center; gap: 14px; }
+.toast-text { flex: 1; min-width: 0; }
+.toast-action {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+  </style>
+</head>
+<body>
+  <!-- Every screen is drawn into this one element by js/app.js. -->
+  <div id="app"></div>
+
+  <script>
+/* ===== js/config.js ===== */
+/* ===========================================================================
+   config.js
+   Which sprint this build represents, and which sprint each story belongs to.
+
+   Every feature in the application is guarded by its story ID:
+
+       if (App.has("US21")) { ...show the remaining budget... }
+
+   App.has() is true when that story's sprint is at or below the sprint this
+   build is for. So the same source produces the Sprint 1 build, the Sprint 2
+   build, and so on, and each one shows exactly what that sprint delivered.
+
+   build.py rewrites the SPRINT line below for each build. When working on
+   the source directly, leave it at the latest sprint.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+
+App.config = {
+  sprint: 3, // SPRINT
+  name: "Personal Manager"
+};
+
+App.STORY_SPRINT = {
+  // Sprint 1, Foundation
+  US01: 1, US02: 1, US03: 1, US04: 1, US05: 1, US06: 1, US07: 1,
+  US10: 1, US11: 1, US14: 1, US16: 1, US19: 1, US23: 1, US35: 1,
+
+  // Sprint 2, Core Module Completion
+  US08: 2, US09: 2, US12: 2, US15: 2, US17: 2, US18: 2, US20: 2,
+  US21: 2, US22: 2, US28: 2, US29: 2, US30: 2,
+
+  // Sprint 3, Feature Completion and Testing
+  US24: 3, US25: 3, US26: 3, US27: 3, US31: 3, US32: 3, US33: 3,
+  US34: 3, US39: 3, US40: 3, US41: 3,
+
+  // Sprint 4, Improvements and Data Control.
+  // US43 Sign In and Sign Out was removed: the app has no server, so there
+  // is no account to sign in to. US51 came out of the Sprint 3 offline test.
+  US13: 4, US36: 4, US37: 4, US38: 4, US42: 4, US44: 4,
+  US45: 4, US46: 4, US51: 4,
+
+  // Sprint 5, Interactive Design
+  US47: 5, US48: 5, US49: 5, US50: 5,
+  US52: 5, US53: 5, US54: 5, US55: 5, US56: 5
+};
+
+App.has = function (storyId) {
+  var s = App.STORY_SPRINT[storyId];
+  return s !== undefined && s <= App.config.sprint;
+};
+
+/* True only if every listed story is in this build. */
+App.hasAll = function (ids) {
+  for (var i = 0; i < ids.length; i++) if (!App.has(ids[i])) return false;
+  return true;
+};
+
+
+/* ===== js/core.js ===== */
+/* ===========================================================================
+   core.js
+   Dates, storage, application state, and one function per user story.
+
+   The story ID sits in the comment above each function so the backlog and
+   this file can be read against each other during a sprint review.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+
+/* ---------------------------------------------------------------- dates ---
+   Dates are stored as "YYYY-MM-DD" strings. They sort and compare
+   correctly with < and === so no date library is needed.
+--------------------------------------------------------------------------- */
+App.dates = (function () {
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function key(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" +
+      String(d.getMonth() + 1).padStart(2, "0") + "-" +
+      String(d.getDate()).padStart(2, "0");
+  }
+
+  function today() { return key(new Date()); }
+
+  function shift(n) {
+    var d = new Date();
+    d.setDate(d.getDate() + n);
+    return key(d);
+  }
+
+  function format(k) {
+    if (!k) return "No due date";
+    if (k === today()) return "Today";
+    if (k === shift(1)) return "Tomorrow";
+    if (k === shift(-1)) return "Yesterday";
+    var p = k.split("-");
+    var label = Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
+    return p[0] === today().slice(0, 4) ? label : label + " " + p[0];
+  }
+
+  function monthLabel(k) {
+    var p = k.split("-");
+    return MONTHS[Number(p[1]) - 1] + " " + p[0];
+  }
+
+  // "2026-11-03T14:30" to "3 Nov, 14:30"
+  function formatDateTime(dt) {
+    if (!dt) return "";
+    var parts = dt.split("T");
+    return format(parts[0]) + ", " + (parts[1] || "").slice(0, 5);
+  }
+
+  function nowLocal() {
+    var d = new Date();
+    return key(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" +
+           String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function overdue(k) { return !!k && k < today(); }
+
+  // Monday first, matching the week strip in the interface sketches.
+  function weekKeys(offsetWeeks) {
+    var now = new Date();
+    var dow = (now.getDay() + 6) % 7;
+    var monday = new Date(now);
+    monday.setDate(now.getDate() - dow + 7 * (offsetWeeks || 0));
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      out.push(key(d));
+    }
+    return out;
+  }
+
+  function monthStart(offsetMonths) {
+    var d = new Date();
+    return key(new Date(d.getFullYear(), d.getMonth() + (offsetMonths || 0), 1));
+  }
+
+  function monthEnd(offsetMonths) {
+    var d = new Date();
+    return key(new Date(d.getFullYear(), d.getMonth() + 1 + (offsetMonths || 0), 0));
+  }
+
+  return {
+    key: key, today: today, shift: shift, format: format,
+    monthLabel: monthLabel, formatDateTime: formatDateTime, nowLocal: nowLocal,
+    overdue: overdue, weekKeys: weekKeys, monthStart: monthStart,
+    monthEnd: monthEnd,
+    WEEK_LABELS: ["M", "T", "W", "T", "F", "S", "S"]
+  };
+})();
+
+/* -------------------------------------------------------------- storage ---
+   US44 Store Data on the Device.
+   Everything lives in the browser on this device. There is no server, no
+   account and no network request anywhere in this codebase.
+
+   Each sprint build keeps its own key so that opening the Sprint 1 and
+   Sprint 5 builds in the same browser never mixes their data.
+--------------------------------------------------------------------------- */
+App.storage = (function () {
+  function key() { return "personal-manager:sprint-" + App.config.sprint; }
+
+  function blank() {
+    return {
+      version: 2,
+      setupComplete: false,
+      modules: {
+        tasks: true, habits: true, budget: true, expenses: true,
+        notes: App.has("US28"),
+        reminders: App.has("US32")
+      },
+      tasks: [],
+      habits: [],
+      budget: null,
+      expenses: [],
+      notes: [],
+      coach: { dismissed: {} },
+      usage: {},
+      profile: null,
+      theme: "device"
+    };
+  }
+
+  function load() {
+    try {
+      var raw = window.localStorage.getItem(key());
+      if (!raw) return blank();
+      return normalise(JSON.parse(raw));
+    } catch (err) {
+      console.warn("Could not read saved data, starting fresh.", err);
+      return blank();
+    }
+  }
+
+  // Fills in anything an older save is missing, so it still opens.
+  function normalise(parsed) {
+    var base = blank();
+    Object.keys(base).forEach(function (k) {
+      if (parsed[k] !== undefined && parsed[k] !== null) base[k] = parsed[k];
+    });
+    base.modules = Object.assign(blank().modules, parsed.modules || {});
+    base.coach = Object.assign({ dismissed: {} }, parsed.coach || {});
+    base.expenses = base.expenses.map(function (e) {
+      return Object.assign({ category: "other" }, e);
+    });
+    base.tasks = base.tasks.map(function (t) {
+      return Object.assign({ reminder: null }, t);
+    });
+    return base;
+  }
+
+  function save(state) {
+    try {
+      window.localStorage.setItem(key(), JSON.stringify(state));
+      return true;
+    } catch (err) {
+      console.warn("Could not save data.", err);
+      return false;
+    }
+  }
+
+  function clear() {
+    try { window.localStorage.removeItem(key()); } catch (err) { /* nothing to clear */ }
+  }
+
+  function sizeBytes(state) {
+    try { return new Blob([JSON.stringify(state)]).size; }
+    catch (err) { return JSON.stringify(state).length; }
+  }
+
+  return {
+    key: key, load: load, save: save, clear: clear, blank: blank,
+    normalise: normalise, sizeBytes: sizeBytes
+  };
+})();
+
+/* ---------------------------------------------------------------- state --- */
+App.state = (function () {
+  var data = App.storage.load();
+  var listeners = [];
+
+  function id(prefix) {
+    return prefix + "_" + Date.now().toString(36) + "_" +
+           Math.random().toString(36).slice(2, 7);
+  }
+
+  function commit() {
+    App.storage.save(data);
+    listeners.forEach(function (fn) { fn(data); });
+  }
+
+  function get() { return data; }
+  function subscribe(fn) { listeners.push(fn); }
+
+  /* US53 Visual Feedback on Actions.
+     Remembers what changed in the last moment, so the redraw that follows
+     can animate exactly that item and nothing else.                      */
+  var recent = {};
+  function touch(itemId) {
+    if (!App.has("US53") || !itemId) return;
+    recent[itemId] = Date.now();
+  }
+  function isRecent(itemId) {
+    return !!recent[itemId] && Date.now() - recent[itemId] < 900;
+  }
+  function buzz() {
+    // A short tap on phones that support it. Ignored everywhere else.
+    if (App.has("US53") && navigator.vibrate) {
+      try { navigator.vibrate(12); } catch (err) { /* not allowed here */ }
+    }
+  }
+
+  /* Removes one record and returns it with its position, so that US54 can
+     put it back exactly where it was.                                    */
+  function removeItem(kind, itemId) {
+    var list = data[kind];
+    var index = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === itemId) { index = i; break; }
+    if (index === -1) return null;
+    var item = list[index];
+    data[kind] = list.slice(0, index).concat(list.slice(index + 1));
+    commit();
+    return { kind: kind, item: item, index: index };
+  }
+
+  // US54 Undo a Deletion
+  function restoreItem(removed) {
+    if (!removed) return;
+    var list = data[removed.kind].slice();
+    if (list.some(function (x) { return x.id === removed.item.id; })) return;
+    list.splice(Math.min(removed.index, list.length), 0, removed.item);
+    data[removed.kind] = list;
+    touch(removed.item.id);
+    commit();
+  }
+
+  /* ================================================== modules ====== */
+
+  // US35 Select Modules (first run).
+  // US36 Add Modules Later, US37 Remove Modules: the same call from Settings.
+  // Removing a module hides it. Its data is kept, so adding it back later
+  // restores everything. Deleting the data is a separate action (US45).
+  function setModules(modules) {
+    data.modules = Object.assign({}, data.modules, modules, { tasks: true });
+    data.setupComplete = true;
+    commit();
+  }
+
+  /* ==================================================== tasks ====== */
+
+  // US01 Quick Task Creation, US02 Add Task Details,
+  // US05 Set Task Priority, US06 Set a Due Date
+  function addTask(fields) {
+    data.tasks.unshift({
+      id: id("task"),
+      title: String(fields.title).trim(),
+      description: (fields.description || "").trim(),
+      priority: fields.priority || "medium",
+      dueDate: fields.dueDate || null,
+      completed: false,
+      completedOn: null,
+      createdAt: Date.now(),
+      reminder: fields.reminder || null
+    });
+    touch(data.tasks[0].id);
+    commit();
+    return data.tasks[0].id;
+  }
+
+  // US03 Edit or Delete a Task (edit)
+  function updateTask(taskId, changes) {
+    data.tasks = data.tasks.map(function (t) {
+      return t.id === taskId ? Object.assign({}, t, changes) : t;
+    });
+    commit();
+  }
+
+  // US03 Edit or Delete a Task (delete)
+  function deleteTask(taskId) {
+    return removeItem("tasks", taskId);
+  }
+
+  // US07 Mark a Task Complete. US08 Reopen a Completed Task.
+  // Before US08 exists, a completed task cannot be reopened.
+  function setTaskComplete(taskId, complete) {
+    if (!complete && !App.has("US08")) return;
+    touch(taskId);
+    if (complete) buzz();
+    updateTask(taskId, {
+      completed: complete,
+      completedOn: complete ? App.dates.today() : null
+    });
+  }
+
+  /* ================================================ reminders ====== */
+
+  // US32 Set a Reminder, US34 Edit or Disable a Reminder.
+  // at is a local "YYYY-MM-DDTHH:MM" string. Passing null removes it.
+  function setReminder(taskId, at) {
+    updateTask(taskId, {
+      reminder: at ? { at: at, enabled: true, firedAt: null } : null
+    });
+  }
+
+  // US34 Edit or Disable a Reminder (disable without deleting)
+  function setReminderEnabled(taskId, enabled) {
+    var t = findTask(taskId);
+    if (!t || !t.reminder) return;
+    updateTask(taskId, {
+      reminder: Object.assign({}, t.reminder, { enabled: enabled })
+    });
+  }
+
+  // US33 Receive a Reminder: marks a reminder as delivered so it fires once.
+  function markReminderFired(taskId) {
+    var t = findTask(taskId);
+    if (!t || !t.reminder) return;
+    updateTask(taskId, {
+      reminder: Object.assign({}, t.reminder, { firedAt: Date.now() })
+    });
+  }
+
+  function findTask(taskId) {
+    return data.tasks.filter(function (t) { return t.id === taskId; })[0];
+  }
+
+  /* =================================================== habits ====== */
+
+  // US14 Create a Habit, US15 Set Habit Frequency.
+  // Before US15 exists every habit is daily, but the field is still written
+  // so that habits created early keep working once frequency arrives.
+  function addHabit(name, frequency) {
+    data.habits.push({
+      id: id("habit"),
+      name: String(name).trim(),
+      frequency: App.has("US15") ? (frequency || "daily") : "daily",
+      completions: [],
+      createdAt: Date.now()
+    });
+    touch(data.habits[data.habits.length - 1].id);
+    commit();
+  }
+
+  // US16 Complete a Habit
+  function toggleHabitDay(habitId, dayKey) {
+    touch(habitId + ":" + dayKey);
+    buzz();
+    data.habits = data.habits.map(function (h) {
+      if (h.id !== habitId) return h;
+      var done = h.completions.indexOf(dayKey) !== -1;
+      return Object.assign({}, h, {
+        completions: done
+          ? h.completions.filter(function (d) { return d !== dayKey; })
+          : h.completions.concat([dayKey])
+      });
+    });
+    commit();
+  }
+
+  // US18 Edit or Remove a Habit (edit)
+  function updateHabit(habitId, changes) {
+    data.habits = data.habits.map(function (h) {
+      return h.id === habitId ? Object.assign({}, h, changes) : h;
+    });
+    commit();
+  }
+
+  // US18 Edit or Remove a Habit (remove)
+  function deleteHabit(habitId) {
+    return removeItem("habits", habitId);
+  }
+
+  /* =================================================== budget ====== */
+
+  // US19 Create a Budget, US20 Set a Budget Period, US22 (edit)
+  function setBudget(amount, period) {
+    data.budget = {
+      amount: Number(amount),
+      period: App.has("US20") ? (period || "monthly") : "monthly",
+      startedAt: data.budget ? data.budget.startedAt : App.dates.today()
+    };
+    commit();
+  }
+
+  // US22 Edit or Delete a Budget (delete)
+  function deleteBudget() {
+    data.budget = null;
+    commit();
+  }
+
+  /* ================================================= expenses ====== */
+
+  var CATEGORIES = [
+    { value: "food", label: "Food" },
+    { value: "transport", label: "Transport" },
+    { value: "study", label: "Study" },
+    { value: "bills", label: "Bills" },
+    { value: "leisure", label: "Leisure" },
+    { value: "other", label: "Other" }
+  ];
+
+  function categoryLabel(v) {
+    var c = CATEGORIES.filter(function (x) { return x.value === v; })[0];
+    return c ? c.label : "Other";
+  }
+
+  // US23 Record an Expense, US24 Categorize an Expense
+  function addExpense(fields) {
+    data.expenses.unshift({
+      id: id("exp"),
+      amount: Number(fields.amount),
+      description: String(fields.description).trim(),
+      date: fields.date || App.dates.today(),
+      category: App.has("US24") ? (fields.category || "other") : "other",
+      createdAt: Date.now()
+    });
+    touch(data.expenses[0].id);
+    commit();
+  }
+
+  // US25 Edit or Delete an Expense (edit)
+  function updateExpense(expenseId, changes) {
+    data.expenses = data.expenses.map(function (e) {
+      return e.id === expenseId ? Object.assign({}, e, changes) : e;
+    });
+    commit();
+  }
+
+  // US25 Edit or Delete an Expense (delete)
+  function deleteExpense(expenseId) {
+    return removeItem("expenses", expenseId);
+  }
+
+  /* ==================================================== notes ====== */
+
+  // US28 Create a Note
+  function addNote(fields) {
+    data.notes.unshift({
+      id: id("note"),
+      title: String(fields.title).trim(),
+      body: (fields.body || "").trim(),
+      updatedAt: Date.now()
+    });
+    touch(data.notes[0].id);
+    commit();
+  }
+
+  // US29 Edit a Note
+  function updateNote(noteId, changes) {
+    data.notes = data.notes.map(function (n) {
+      return n.id === noteId
+        ? Object.assign({}, n, changes, { updatedAt: Date.now() })
+        : n;
+    });
+    commit();
+  }
+
+  // US30 Delete a Note
+  function deleteNote(noteId) {
+    return removeItem("notes", noteId);
+  }
+
+  /* ================================================ derived ======== */
+
+  // The start of the current budget period. Shared by US21 and US27 so
+  // both stories always agree on which spending counts.
+  function periodStart(period) {
+    return period === "weekly" ? App.dates.weekKeys()[0] : App.dates.monthStart();
+  }
+
+  // US21 View Remaining Budget.
+  // Acceptance rule: spending is counted from the start of the current
+  // period, meaning the calendar month for a monthly budget and the current
+  // Monday for a weekly one.
+  function budgetSummary() {
+    if (!data.budget) return null;
+    var from = periodStart(data.budget.period);
+    var spent = data.expenses.reduce(function (sum, e) {
+      return e.date >= from ? sum + e.amount : sum;
+    }, 0);
+    return {
+      amount: data.budget.amount,
+      period: data.budget.period,
+      from: from,
+      spent: spent,
+      remaining: data.budget.amount - spent,
+      ratio: data.budget.amount > 0 ? Math.min(spent / data.budget.amount, 1) : 0
+    };
+  }
+
+  // US26 View Expense History.
+  // range is "period", "last-month", "all". Returns groups by month,
+  // newest first, each with its own total.
+  function expenseHistory(range) {
+    var list = data.expenses.slice();
+    if (range === "period" && data.budget) {
+      var from = periodStart(data.budget.period);
+      list = list.filter(function (e) { return e.date >= from; });
+    } else if (range === "period") {
+      var ms = App.dates.monthStart();
+      list = list.filter(function (e) { return e.date >= ms; });
+    } else if (range === "last-month") {
+      var a = App.dates.monthStart(-1), b = App.dates.monthEnd(-1);
+      list = list.filter(function (e) { return e.date >= a && e.date <= b; });
+    }
+    list.sort(function (x, y) {
+      if (x.date !== y.date) return x.date < y.date ? 1 : -1;
+      return y.createdAt - x.createdAt;
+    });
+    var groups = [];
+    list.forEach(function (e) {
+      var label = App.dates.monthLabel(e.date);
+      var g = groups[groups.length - 1];
+      if (!g || g.label !== label) {
+        g = { label: label, items: [], total: 0 };
+        groups.push(g);
+      }
+      g.items.push(e);
+      g.total += e.amount;
+    });
+    return {
+      groups: groups,
+      total: list.reduce(function (s, e) { return s + e.amount; }, 0),
+      count: list.length
+    };
+  }
+
+  // US27 Compare Expenses With Budget.
+  // Acceptance rule: uses the same period as US21. Each category shows what
+  // was spent and what share of the whole budget that is. Pace compares how
+  // far through the period we are with how much of the budget is gone.
+  function budgetComparison() {
+    var s = budgetSummary();
+    if (!s) return null;
+    var byCat = {};
+    data.expenses.forEach(function (e) {
+      if (e.date < s.from) return;
+      byCat[e.category] = (byCat[e.category] || 0) + e.amount;
+    });
+    var rows = Object.keys(byCat).map(function (c) {
+      return {
+        category: c,
+        label: categoryLabel(c),
+        spent: byCat[c],
+        shareOfBudget: s.amount > 0 ? byCat[c] / s.amount : 0,
+        shareOfSpending: s.spent > 0 ? byCat[c] / s.spent : 0
+      };
+    }).sort(function (a, b) { return b.spent - a.spent; });
+
+    var elapsed;
+    if (s.period === "weekly") {
+      elapsed = (App.dates.weekKeys().indexOf(App.dates.today()) + 1) / 7;
+    } else {
+      var now = new Date();
+      elapsed = now.getDate() /
+        new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    }
+    var used = s.amount > 0 ? s.spent / s.amount : 0;
+    var status = used > 1 ? "over"
+               : used > elapsed + 0.1 ? "ahead"
+               : "on-track";
+
+    return { summary: s, rows: rows, elapsed: elapsed, used: used, status: status };
+  }
+
+  // US17 View Habit Progress. Weekly target depends on US15.
+  var WEEKLY_TARGET = { daily: 7, threePerWeek: 3, weekly: 1 };
+
+  function habitProgress(habit) {
+    var week = App.dates.weekKeys();
+    var doneThisWeek = week.filter(function (d) {
+      return habit.completions.indexOf(d) !== -1;
+    }).length;
+    var target = WEEKLY_TARGET[habit.frequency] || 7;
+    var streak = null;
+    if (habit.frequency === "daily") {
+      streak = 0;
+      for (var i = 0; i < 400; i++) {
+        if (habit.completions.indexOf(App.dates.shift(-i)) !== -1) streak++;
+        else if (i > 0) break;
+      }
+    }
+    return {
+      doneThisWeek: doneThisWeek, target: target,
+      ratio: Math.min(doneThisWeek / target, 1),
+      met: doneThisWeek >= target, streak: streak,
+      total: habit.completions.length
+    };
+  }
+
+  // US13 View Progress Summary.
+  // This week against last week, across every selected module.
+  function progressSummary() {
+    var thisWeek = App.dates.weekKeys(0);
+    var lastWeek = App.dates.weekKeys(-1);
+    function inWeek(k, w) { return !!k && k >= w[0] && k <= w[6]; }
+
+    var done = data.tasks.filter(function (t) { return t.completed; });
+    var tasksThis = done.filter(function (t) { return inWeek(t.completedOn, thisWeek); }).length;
+    var tasksLast = done.filter(function (t) { return inWeek(t.completedOn, lastWeek); }).length;
+
+    var habitsOnTarget = data.habits.filter(function (h) {
+      return habitProgress(h).met;
+    }).length;
+
+    var checkinsThis = 0, checkinsLast = 0;
+    data.habits.forEach(function (h) {
+      h.completions.forEach(function (c) {
+        if (inWeek(c, thisWeek)) checkinsThis++;
+        if (inWeek(c, lastWeek)) checkinsLast++;
+      });
+    });
+
+    var spentThis = 0, spentLast = 0;
+    data.expenses.forEach(function (e) {
+      if (inWeek(e.date, thisWeek)) spentThis += e.amount;
+      if (inWeek(e.date, lastWeek)) spentLast += e.amount;
+    });
+
+    return {
+      tasksThis: tasksThis, tasksLast: tasksLast,
+      habitsOnTarget: habitsOnTarget, habitCount: data.habits.length,
+      checkinsThis: checkinsThis, checkinsLast: checkinsLast,
+      spentThis: spentThis, spentLast: spentLast
+    };
+  }
+
+  /* =================================================== usage ======= */
+
+  // US38 Adaptive Dashboard.
+  // Each visit to a module adds to its score. The score halves every 14
+  // days without use, so the dashboard follows what the user does now,
+  // not what they did once a month ago.
+  var HALF_LIFE_DAYS = 14;
+
+  function decayed(entry, now) {
+    if (!entry) return 0;
+    var days = (now - entry.last) / 86400000;
+    return entry.score * Math.pow(0.5, days / HALF_LIFE_DAYS);
+  }
+
+  function recordVisit(module) {
+    if (!App.has("US38")) return;
+    var now = Date.now();
+    var prev = data.usage[module];
+    data.usage[module] = { score: decayed(prev, now) + 1, last: now };
+    App.storage.save(data); // no redraw needed for a visit count
+  }
+
+  function usageScore(module) { return decayed(data.usage[module], Date.now()); }
+
+  /* ========================================= profile and theme ===== */
+
+  // US42 Create a User Profile
+  function setProfile(name) {
+    data.profile = {
+      name: String(name).trim(),
+      createdAt: data.profile ? data.profile.createdAt : Date.now()
+    };
+    commit();
+  }
+
+  /* US43 Sign In and Sign Out was removed from the backlog in Sprint 4.
+     The application runs only on the user's own device and never talks to
+     a server, so there is no account to sign in to. See the Sprint 4
+     report for the reasoning.                                            */
+
+  // US56 Choose a Theme
+  function setTheme(theme) {
+    data.theme = theme === "light" || theme === "dark" ? theme : "device";
+    commit();
+  }
+
+  /* =========================================== data control ======== */
+
+  // US45 Manage Stored Data (export)
+  function exportData() {
+    return JSON.stringify({
+      app: "personal-manager",
+      exportedAt: new Date().toISOString(),
+      sprint: App.config.sprint,
+      data: data
+    }, null, 2);
+  }
+
+  // US45 Manage Stored Data (import). Replaces current data entirely.
+  // A file that is not a Personal Manager backup is rejected unchanged.
+  function checkBackup(text) {
+    var parsed;
+    try { parsed = JSON.parse(text); }
+    catch (err) { throw new Error("This file is not a Personal Manager backup."); }
+    if (!parsed || parsed.app !== "personal-manager" || !parsed.data ||
+        typeof parsed.data !== "object" || !Array.isArray(parsed.data.tasks)) {
+      throw new Error("This file is not a Personal Manager backup.");
+    }
+    return parsed;
+  }
+
+  function importData(text) {
+    var parsed = checkBackup(text);
+    data = App.storage.normalise(parsed.data);
+    commit();
+  }
+
+  // US45 Manage Stored Data (clear one module's records)
+  function clearModuleData(module) {
+    if (module === "tasks") data.tasks = [];
+    if (module === "habits") data.habits = [];
+    if (module === "budget") data.budget = null;
+    if (module === "expenses") data.expenses = [];
+    if (module === "notes") data.notes = [];
+    commit();
+  }
+
+  // US46 Reset Application Data
+  function reset() {
+    App.storage.clear();
+    data = App.storage.blank();
+    commit();
+  }
+
+  /* ====================================================== coach ===== */
+
+  // US48 Dismiss an Insight
+  function dismissInsight(insightId) {
+    data.coach.dismissed[insightId] = Date.now();
+    commit();
+  }
+
+  function restoreInsights() {
+    data.coach = { dismissed: {} };
+    commit();
+  }
+
+  return {
+    get: get, subscribe: subscribe,
+    setModules: setModules,
+    addTask: addTask, updateTask: updateTask, deleteTask: deleteTask,
+    setTaskComplete: setTaskComplete, findTask: findTask,
+    setReminder: setReminder, setReminderEnabled: setReminderEnabled,
+    markReminderFired: markReminderFired,
+    addHabit: addHabit, toggleHabitDay: toggleHabitDay,
+    updateHabit: updateHabit, deleteHabit: deleteHabit,
+    setBudget: setBudget, deleteBudget: deleteBudget,
+    addExpense: addExpense, updateExpense: updateExpense, deleteExpense: deleteExpense,
+    addNote: addNote, updateNote: updateNote, deleteNote: deleteNote,
+    budgetSummary: budgetSummary, expenseHistory: expenseHistory,
+    budgetComparison: budgetComparison, habitProgress: habitProgress,
+    progressSummary: progressSummary,
+    recordVisit: recordVisit, usageScore: usageScore,
+    setProfile: setProfile, setTheme: setTheme,
+    isRecent: isRecent, restoreItem: restoreItem,
+    exportData: exportData, importData: importData, checkBackup: checkBackup,
+    clearModuleData: clearModuleData, reset: reset,
+    dismissInsight: dismissInsight, restoreInsights: restoreInsights,
+    CATEGORIES: CATEGORIES, categoryLabel: categoryLabel,
+    FREQUENCY_LABELS: {
+      daily: "Every day", threePerWeek: "3 times a week", weekly: "Once a week"
+    }
+  };
+})();
+
+
+/* ===== js/ui.js ===== */
+/* ===========================================================================
+   ui.js
+   Small helpers for building DOM nodes, plus the sheet used by every form.
+
+   There is no template language here on purpose. el() is the only thing a
+   new team member needs to learn before they can read every view.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+
+App.ui = (function () {
+
+  /* el("div.card", { onclick: fn }, [child, "text"])
+     The tag string accepts "tag.class.class" or just "tag".            */
+  function el(spec, attrs, children) {
+    var parts = String(spec).split(".");
+    var node = document.createElement(parts[0] || "div");
+    for (var i = 1; i < parts.length; i++) node.classList.add(parts[i]);
+
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k.slice(0, 2) === "on" && typeof v === "function") {
+        node.addEventListener(k.slice(2), v);
+      } else if (k === "text") {
+        node.textContent = v;
+      } else if (k === "html") {
+        node.innerHTML = v;
+      } else if (k === "value") {
+        node.value = v;
+      } else if (v === true) {
+        node.setAttribute(k, "");
+      } else {
+        node.setAttribute(k, v);
+      }
+    });
+
+    append(node, children);
+    return node;
+  }
+
+  function append(node, children) {
+    if (children === null || children === undefined || children === false) return;
+    if (Array.isArray(children)) {
+      children.forEach(function (c) { append(node, c); });
+      return;
+    }
+    if (children instanceof Node) {
+      node.appendChild(children);
+      return;
+    }
+    node.appendChild(document.createTextNode(String(children)));
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+    return node;
+  }
+
+  function money(n) {
+    var sign = n < 0 ? "-" : "";
+    return sign + Math.abs(Number(n)).toFixed(2);
+  }
+
+  /* --- shared pieces ------------------------------------------------- */
+
+  function sectionLabel(textValue) {
+    return el("p.section-label", { text: textValue });
+  }
+
+  function emptyState(title, body) {
+    return el("div.empty", {}, [
+      el("p.empty-title", { text: title }),
+      el("p.empty-body", { text: body })
+    ]);
+  }
+
+  // Marks a place where a later sprint adds functionality. Keeping these
+  // visible stops the running app from implying more is finished than is.
+  function laterNote(textValue) {
+    return el("p.later-note", { text: textValue });
+  }
+
+  function button(label, onClick, variant) {
+    return el("button.btn" + (variant ? "." + variant : ""), {
+      type: "button",
+      onclick: onClick,
+      text: label
+    });
+  }
+
+  function field(label, control, hint) {
+    return el("div.field", {}, [
+      el("label.section-label", { text: label }),
+      control,
+      hint ? el("p.hint", { text: hint }) : null
+    ]);
+  }
+
+  function input(attrs) {
+    return el("input.input", Object.assign({ type: "text" }, attrs || {}));
+  }
+
+  function textarea(attrs) {
+    return el("textarea.input.textarea", attrs || {});
+  }
+
+  /* A row of mutually exclusive choices. options is
+     [{ label: "High", value: "high" }, ...]                            */
+  function choiceRow(options, value, onChange) {
+    var row = el("div.choices");
+    options.forEach(function (opt) {
+      var active = String(opt.value) === String(value);
+      var b = el("button.choice" + (active ? ".is-active" : ""), {
+        type: "button",
+        text: opt.label,
+        onclick: function () { onChange(opt.value); }
+      });
+      row.appendChild(b);
+    });
+    return row;
+  }
+
+  /* --- the form sheet ------------------------------------------------
+     Every create and edit form in the app opens in this. One place to
+     change if the interaction ever needs to become a full screen.      */
+  var sheetHost = null;
+
+  function openSheet(title, buildBody) {
+    closeSheet();
+
+    var body = el("div.sheet-body");
+    var sheet = el("div.sheet", {}, [
+      el("div.sheet-head", {}, [
+        el("h2.sheet-title", { text: title }),
+        el("button.sheet-close", {
+          type: "button",
+          "aria-label": "Close",
+          text: "\u00d7",
+          onclick: closeSheet
+        })
+      ]),
+      body
+    ]);
+
+    sheetHost = el("div.scrim", {
+      onclick: function (e) { if (e.target === sheetHost) closeSheet(); }
+    }, [sheet]);
+
+    document.body.appendChild(sheetHost);
+    document.body.classList.add("is-locked");
+    buildBody(body, closeSheet);
+
+    var firstInput = body.querySelector("input, textarea");
+    if (firstInput) firstInput.focus();
+  }
+
+  function closeSheet() {
+    if (!sheetHost) return;
+    sheetHost.remove();
+    sheetHost = null;
+    document.body.classList.remove("is-locked");
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeSheet();
+  });
+
+  function confirmThen(message, onYes) {
+    if (window.confirm(message)) onYes();
+  }
+
+
+  /* --- added in later sprints -------------------------------------- */
+
+  // A text field that calls onInput on every keystroke. Used by US31, US39.
+  function searchField(placeholder, value, onInput) {
+    var f = el("input.input.search", {
+      type: "search",
+      placeholder: placeholder,
+      value: value || "",
+      "aria-label": placeholder
+    });
+    f.addEventListener("input", function () { onInput(f.value); });
+    return f;
+  }
+
+  // An on and off switch. Used by US34 and the module settings in US36/US37.
+  function toggle(on, label, onChange, disabled) {
+    return el("button.toggle-row", {
+      type: "button",
+      role: "switch",
+      "aria-checked": String(!!on),
+      disabled: !!disabled,
+      onclick: function () { onChange(!on); }
+    }, [
+      el("span.toggle-label", { text: label }),
+      el("span.switch" + (on ? ".is-on" : ""), {}, [el("span.knob")])
+    ]);
+  }
+
+  // A small message at the top of the screen that clears itself.
+  // US33 uses it when the browser will not show a system notification.
+  var toastHost = null;
+  // action is optional: { label: "Undo", run: function () {} }. Used by US54.
+  function toast(title, body, ms, action) {
+    if (!toastHost || !toastHost.parentNode) {
+      toastHost = el("div.toast-host", { "aria-live": "polite" });
+      document.body.appendChild(toastHost);
+    }
+    var t = el("div.toast" + (action ? ".has-action" : ""), { role: "status" }, [
+      el("div.toast-text", {}, [
+        el("p.toast-title", { text: title }),
+        body ? el("p.toast-body", { text: body }) : null
+      ]),
+      action ? el("button.toast-action", {
+        type: "button",
+        text: action.label,
+        onclick: function (e) {
+          e.stopPropagation();
+          t.remove();
+          action.run();
+        }
+      }) : null
+    ]);
+    toastHost.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, ms || 8000);
+    t.addEventListener("click", function () { t.remove(); });
+    return t;
+  }
+
+  /* Deleting one task, habit, expense or note.
+     Before Sprint 5 the app asks first. From Sprint 5 (US54) it deletes
+     straight away and offers Undo for a few seconds, which is faster and
+     forgives a mistaken tap. doDelete must return what state.js removed.  */
+  function removeWithUndo(question, doneLabel, doDelete, after) {
+    if (!App.has("US54")) {
+      confirmThen(question, function () { doDelete(); if (after) after(); });
+      return;
+    }
+    var removed = doDelete();
+    if (after) after();
+    toast(doneLabel, null, 6000, {
+      label: "Undo",
+      run: function () { App.state.restoreItem(removed); }
+    });
+  }
+
+  return {
+    el: el,
+    searchField: searchField,
+    toggle: toggle,
+    toast: toast,
+    removeWithUndo: removeWithUndo,
+    clear: clear,
+    money: money,
+    sectionLabel: sectionLabel,
+    emptyState: emptyState,
+    laterNote: laterNote,
+    button: button,
+    field: field,
+    input: input,
+    textarea: textarea,
+    choiceRow: choiceRow,
+    openSheet: openSheet,
+    closeSheet: closeSheet,
+    confirmThen: confirmThen
+  };
+})();
+
+
+/* ===== js/reminders.js ===== */
+/* ===========================================================================
+   reminders.js                                             Sprint 3, US33
+   Checks for reminders that are due and delivers them.
+
+   LIMITATION, STATED PLAINLY
+   There is no server. A reminder can only fire while the application is
+   open in a browser tab, including a tab in the background. If the tab is
+   closed, the reminder fires the next time the application is opened, and
+   is shown as late. Delivering notifications to a closed application would
+   need a push server, which would contradict the product's rule that
+   nothing leaves the device.
+
+   DELIVERY
+   If the user has allowed notifications, a system notification is shown.
+   If they have not, or the browser does not support them, a message is
+   shown inside the application instead. Either way the reminder is marked
+   as delivered so it never fires twice.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+
+App.reminders = (function () {
+  var CHECK_EVERY_MS = 20000;
+  var timer = null;
+
+  function supported() {
+    return typeof window.Notification === "function";
+  }
+
+  function permission() {
+    if (!supported()) return "unsupported";
+    return window.Notification.permission; // granted, denied or default
+  }
+
+  // Must be called from a user action such as pressing Save, because
+  // browsers refuse permission prompts that are not.
+  function requestPermission() {
+    if (!supported() || permission() !== "default") return;
+    try {
+      var p = window.Notification.requestPermission();
+      if (p && typeof p.then === "function") p.then(function () {}, function () {});
+    } catch (err) { /* older browsers, nothing to do */ }
+  }
+
+  function due() {
+    var now = App.dates.nowLocal();
+    return App.state.get().tasks.filter(function (t) {
+      return t.reminder && t.reminder.enabled && !t.reminder.firedAt &&
+             !t.completed && t.reminder.at <= now;
+    });
+  }
+
+  function deliver(task) {
+    var late = minutesLate(task.reminder.at) > 10;
+    var title = late ? "Missed reminder: " + task.title : task.title;
+    var body = late
+      ? "This was due " + App.dates.formatDateTime(task.reminder.at) +
+        ". The application was closed at the time."
+      : (task.dueDate ? "Due " + App.dates.format(task.dueDate) : "Reminder");
+
+    var shown = false;
+    if (permission() === "granted") {
+      try {
+        new window.Notification(title, { body: body, tag: task.id });
+        shown = true;
+      } catch (err) { shown = false; }
+    }
+    if (!shown) App.ui.toast(title, body);
+
+    App.state.markReminderFired(task.id);
+  }
+
+  function minutesLate(at) {
+    var p = at.split(/[-T:]/).map(Number);
+    var when = new Date(p[0], p[1] - 1, p[2], p[3] || 0, p[4] || 0);
+    return (Date.now() - when.getTime()) / 60000;
+  }
+
+  function check() {
+    if (!App.has("US33")) return 0;
+    if (!App.state.get().modules.reminders) return 0;
+    var list = due();
+    list.forEach(deliver);
+    return list.length;
+  }
+
+  function start() {
+    if (!App.has("US33") || timer) return;
+    check();
+    timer = setInterval(check, CHECK_EVERY_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) check();
+    });
+  }
+
+  return {
+    start: start, check: check, due: due,
+    permission: permission, requestPermission: requestPermission
+  };
+})();
+
+
+/* ===== js/views/shared.js ===== */
+/* ===========================================================================
+   views/shared.js
+   Pieces used by more than one screen.
+
+   Every view file adds its functions to App.views. Each one returns a DOM
+   node built fresh from current state.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+App.shared = (function () {
+  var el = App.ui.el;
+  var D = App.dates;
+
+  var PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
+  var PRIORITY_LABEL = { high: "High", medium: "Medium", low: "Low" };
+
+  var DUE_CHOICES = [
+    { label: "None", value: "none" },
+    { label: "Today", value: "today" },
+    { label: "Tomorrow", value: "tomorrow" },
+    { label: "Next week", value: "week" }
+  ];
+
+  function resolveDue(choice) {
+    if (choice === "today") return D.today();
+    if (choice === "tomorrow") return D.shift(1);
+    if (choice === "week") return D.shift(7);
+    return null;
+  }
+
+  // Default order: due date first, then priority.
+  function sortByDue(list) {
+    return list.slice().sort(function (a, b) {
+      var ad = a.dueDate || "9999-99-99";
+      var bd = b.dueDate || "9999-99-99";
+      if (ad !== bd) return ad < bd ? -1 : 1;
+      return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+    });
+  }
+
+  function meter(ratio, over) {
+    return el("div.meter", {}, [
+      el("div.meter-fill" + (over ? ".is-over" : ""), {
+        style: "width:" + Math.round(Math.max(0, Math.min(ratio, 1)) * 100) + "%"
+      })
+    ]);
+  }
+
+  /* A note marking where a later sprint adds something. It only appears
+     while at least one of the listed stories is still missing from this
+     build, so the final build carries no such notes at all.            */
+  function later(storyIds, text) {
+    if (App.hasAll(storyIds)) return null;
+    return App.ui.laterNote(text);
+  }
+
+  /* --------------------------------------------------------- task row ---
+     Dashboard and task list. US07 completes, US08 reopens.             */
+  function taskRow(task) {
+    var S = App.state;
+    var late = !task.completed && D.overdue(task.dueDate);
+    var canToggle = !task.completed || App.has("US08");
+    var rem = task.reminder;
+
+    var box = el("button.check" + (task.completed ? ".is-done" : ""), {
+      type: "button",
+      disabled: !canToggle,
+      "aria-label": task.completed
+        ? "Reopen " + task.title
+        : "Mark " + task.title + " complete",
+      onclick: function (e) {
+        e.stopPropagation();
+        S.setTaskComplete(task.id, !task.completed);
+      }
+    });
+
+    var meta = D.format(task.dueDate) + "  \u00b7  " + PRIORITY_LABEL[task.priority];
+
+    // US53: the row that just changed plays a short confirmation.
+    var fresh = S.isRecent && S.isRecent(task.id) ? ".is-fresh" : "";
+    return el("div.row" + (task.completed ? ".is-muted" : "") + fresh, {
+      role: "button",
+      tabindex: "0",
+      onclick: function () { App.app.openTask(task.id); },
+      onkeydown: function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          App.app.openTask(task.id);
+        }
+      }
+    }, [
+      box,
+      el("div.row-body", {}, [
+        el("p.row-title", { text: task.title }),
+        el("p.row-meta" + (late ? ".is-late" : ""), { text: meta })
+      ]),
+      App.has("US32") && rem && rem.enabled && !rem.firedAt && !task.completed
+        ? el("span.bell", { title: "Reminder " + D.formatDateTime(rem.at), text: "\u23f0" })
+        : null,
+      late ? el("span.badge", { text: "Overdue" }) : null
+    ]);
+  }
+
+  return {
+    PRIORITY_ORDER: PRIORITY_ORDER,
+    PRIORITY_LABEL: PRIORITY_LABEL,
+    DUE_CHOICES: DUE_CHOICES,
+    resolveDue: resolveDue,
+    sortByDue: sortByDue,
+    meter: meter,
+    later: later,
+    taskRow: taskRow
+  };
+})();
+
+
+/* ===== js/views/onboarding.js ===== */
+/* ===========================================================================
+   views/onboarding.js                                      Sprint 1, US35
+   The first screen. Nothing else is reachable until it is done.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+
+  /* Which modules exist in this build. A module whose first story is in a
+     later sprint is shown but cannot be switched on, so the screen is the
+     same shape in every build and only the availability changes.        */
+  function moduleList() {
+    return [
+      { key: "tasks", name: "Tasks", blurb: "Always on", locked: true },
+      { key: "habits", name: "Habits", blurb: "Track routines you want to keep." },
+      { key: "budget", name: "Budget", blurb: "Set a spending limit." },
+      { key: "expenses", name: "Expenses", blurb: "Record what you spend." },
+      App.has("US28")
+        ? { key: "notes", name: "Notes", blurb: "Keep short written notes." }
+        : { key: "notes", name: "Notes", blurb: "Available in a later version.", disabled: true },
+      App.has("US32")
+        ? { key: "reminders", name: "Reminders", blurb: "Get reminded about tasks." }
+        : { key: "reminders", name: "Reminders", blurb: "Available in a later version.", disabled: true }
+    ];
+  }
+
+  // Shared with Settings (US36, US37), which shows the same switches.
+  function moduleSwitches(picked, onChange) {
+    var list = el("div.module-list");
+    moduleList().forEach(function (m) {
+      var on = m.locked ? true : (!m.disabled && !!picked[m.key]);
+      list.appendChild(el("button.module" + (m.disabled ? ".is-disabled" : ""), {
+        type: "button",
+        disabled: m.disabled || m.locked,
+        role: "switch",
+        "aria-checked": String(on),
+        onclick: function () {
+          var next = Object.assign({}, picked);
+          next[m.key] = !picked[m.key];
+          onChange(next);
+        }
+      }, [
+        el("span.module-text", {}, [
+          el("span.module-name", { text: m.name }),
+          el("span.module-blurb", { text: m.blurb })
+        ]),
+        el("span.switch" + (on ? ".is-on" : ""), {}, [el("span.knob")])
+      ]));
+    });
+    return list;
+  }
+
+  function onboarding() {
+    var picked = Object.assign({}, S.get().modules);
+    var host = el("div");
+
+    function paint() {
+      ui.clear(host);
+      host.appendChild(moduleSwitches(picked, function (next) {
+        picked = next;
+        paint();
+      }));
+    }
+    paint();
+
+    return el("div.pad", {}, [
+      el("h1.title", { text: "Choose your modules" }),
+      el("p.body", {
+        text: "Pick what you want to use. Nothing you leave out will appear in the app."
+      }),
+      host,
+      ui.button("Continue", function () { S.setModules(picked); }),
+      App.has("US36")
+        ? App.ui.laterNote("You can change this at any time in Settings.")
+        : App.shared.later(["US36"], "Adding or removing a module later comes in a later version.")
+    ]);
+  }
+
+  App.views.onboarding = onboarding;
+  App.views.moduleSwitches = moduleSwitches;
+})();
+
+
+/* ===== js/views/dashboard.js ===== */
+/* ===========================================================================
+   views/dashboard.js
+   US10 View Dashboard, US11 Important Tasks          Sprint 1
+   US12 Today's Activities, US21 budget card          Sprint 2
+   US13 Progress Summary, US38 Adaptive Dashboard     Sprint 4
+   Coach section, US47                                Sprint 5
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+  var D = App.dates;
+  var sh = App.shared;
+
+  function greeting() {
+    var h = new Date().getHours();
+    var part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    var p = S.get().profile;
+    return App.has("US42") && p && p.name ? part + ", " + p.name : null;
+  }
+
+  /* ------------------------------------------------- module blocks --- */
+
+  // US11
+  function tasksBlock() {
+    var d = S.get();
+    var horizon = D.shift(7);
+    var important = sh.sortByDue(d.tasks.filter(function (t) {
+      if (t.completed) return false;
+      if (t.priority === "high") return true;
+      return !!t.dueDate && t.dueDate <= horizon;
+    })).slice(0, 6);
+
+    var node = el("section.dash-block", { "data-module": "tasks" }, [
+      ui.sectionLabel("Important and upcoming")
+    ]);
+    if (!important.length) {
+      node.appendChild(ui.emptyState(
+        "Nothing needs you right now",
+        "Tasks that are high priority, due soon, or overdue show up here."
+      ));
+    } else {
+      important.forEach(function (t) { node.appendChild(sh.taskRow(t)); });
+    }
+    node.appendChild(ui.button("Add a task", function () { App.views.taskForm(null); }));
+    return node;
+  }
+
+  // US12, the habit half of today's activities
+  function habitsBlock() {
+    var d = S.get();
+    if (!App.has("US12") || !d.modules.habits) return null;
+    var today = D.today();
+    var left = d.habits.filter(function (h) { return h.completions.indexOf(today) === -1; });
+
+    var node = el("section.dash-block", { "data-module": "habits" }, [
+      ui.sectionLabel("Habits today")
+    ]);
+    if (!d.habits.length) {
+      node.appendChild(el("p.body", { text: "No habits yet." }));
+    } else if (!left.length) {
+      node.appendChild(el("p.body", { text: "Every habit is done for today." }));
+    } else {
+      left.slice(0, 4).forEach(function (h) {
+        node.appendChild(el("div.row", {}, [
+          el("button.check", {
+            type: "button",
+            "aria-label": "Mark " + h.name + " done today",
+            onclick: function () { S.toggleHabitDay(h.id, today); }
+          }),
+          el("div.row-body", {}, [
+            el("p.row-title", { text: h.name }),
+            el("p.row-meta", { text: S.FREQUENCY_LABELS[h.frequency] })
+          ])
+        ]));
+      });
+    }
+    return node;
+  }
+
+  // US21 on the dashboard
+  function moneyBlock() {
+    var d = S.get();
+    if (!App.has("US21") || !d.modules.budget) return null;
+    var s = S.budgetSummary();
+    if (!s) return null;
+    return el("section.dash-block", { "data-module": "money" }, [
+      ui.sectionLabel("Budget"),
+      el("div.card", {}, [
+        el("div.head-row", {}, [
+          el("span.card-strong" + (s.remaining < 0 ? ".is-over" : ""), {
+            text: ui.money(s.remaining) + " left"
+          }),
+          el("span.meta", { text: "of " + ui.money(s.amount) })
+        ]),
+        sh.meter(s.ratio, s.remaining < 0)
+      ])
+    ]);
+  }
+
+  /* ---------------------------------------------- US12 today strip --- */
+  function todayStrip() {
+    if (!App.has("US12")) return null;
+    var d = S.get();
+    var today = D.today();
+    var dueToday = d.tasks.filter(function (t) { return !t.completed && t.dueDate === today; }).length;
+    var overdue = d.tasks.filter(function (t) { return !t.completed && D.overdue(t.dueDate); }).length;
+    var habitsLeft = d.modules.habits
+      ? d.habits.filter(function (h) { return h.completions.indexOf(today) === -1; }).length
+      : 0;
+    var spentToday = d.modules.expenses
+      ? d.expenses.filter(function (e) { return e.date === today; })
+          .reduce(function (s, e) { return s + e.amount; }, 0)
+      : 0;
+
+    var chips = [];
+    if (dueToday) chips.push(dueToday + (dueToday === 1 ? " task due" : " tasks due"));
+    if (overdue) chips.push(overdue + " overdue");
+    if (habitsLeft) chips.push(habitsLeft + (habitsLeft === 1 ? " habit left" : " habits left"));
+    if (spentToday) chips.push(ui.money(spentToday) + " spent today");
+
+    return el("div", {}, [
+      ui.sectionLabel("Today's activities"),
+      chips.length
+        ? el("div.today-strip", {}, chips.map(function (c) { return el("div.chip", { text: c }); }))
+        : el("p.body", { text: "Nothing is scheduled for today." })
+    ]);
+  }
+
+  /* -------------------------------------------- US13 summary card ---- */
+  function arrow(now, before) {
+    if (now > before) return "up from " + before;
+    if (now < before) return "down from " + before;
+    return "same as last week";
+  }
+
+  // bare: the card on its own, for the Progress Summary sheet in Settings.
+  function summaryCard(bare) {
+    if (!App.has("US13")) return null;
+    var d = S.get();
+    var p = S.progressSummary();
+    var lines = [];
+    lines.push(el("div.sum-row", {}, [
+      el("span.sum-num", { text: String(p.tasksThis) }),
+      el("span.sum-label", {
+        text: (p.tasksThis === 1 ? "task" : "tasks") + " completed  \u00b7  " +
+              arrow(p.tasksThis, p.tasksLast)
+      })
+    ]));
+    if (d.modules.habits && p.habitCount) {
+      lines.push(el("div.sum-row", {}, [
+        el("span.sum-num", { text: p.habitsOnTarget + "/" + p.habitCount }),
+        el("span.sum-label", {
+          text: "habits on target  \u00b7  " + p.checkinsThis + " check-ins, " +
+                arrow(p.checkinsThis, p.checkinsLast)
+        })
+      ]));
+    }
+    if (d.modules.expenses) {
+      lines.push(el("div.sum-row", {}, [
+        el("span.sum-num", { text: ui.money(p.spentThis) }),
+        el("span.sum-label", {
+          text: "spent this week  \u00b7  " +
+                (p.spentThis > p.spentLast ? "more than" : p.spentThis < p.spentLast ? "less than" : "same as") +
+                " last week (" + ui.money(p.spentLast) + ")"
+        })
+      ]));
+    }
+    var card = el("div.card.summary", {}, lines);
+    if (bare) return card;
+    return el("div", {}, [ui.sectionLabel("This week"), card]);
+  }
+
+  /* --------------------------------------------------------- screen --- */
+  function dashboard() {
+    var d = S.get();
+    var g = greeting();
+
+    var node = el("div.pad", {}, [
+      el("div.head-row", {}, [
+        el("h1.title", { text: "Today" }),
+        el("span.meta", {
+          text: d.tasks.filter(function (t) { return !t.completed; }).length + " open"
+        })
+      ]),
+      g ? el("p.body.greeting", { text: g }) : null
+    ]);
+
+    node.appendChild(todayStrip() || el("span"));
+    var sum = summaryCard();
+    if (sum) node.appendChild(sum);
+
+    if (App.has("US47") && App.views.coachSection) {
+      node.appendChild(App.views.coachSection());
+    }
+
+    // US38: before Sprint 4 the order is fixed. From Sprint 4 the module
+    // blocks are ordered by how much the user actually uses each module.
+    var blocks = [
+      { key: "habits", build: habitsBlock },
+      { key: "money", build: moneyBlock },
+      { key: "tasks", build: tasksBlock }
+    ];
+    if (App.has("US38")) {
+      blocks.sort(function (a, b) {
+        return S.usageScore(b.key) - S.usageScore(a.key);
+      });
+    }
+    blocks.forEach(function (b) {
+      var n = b.build();
+      if (n) node.appendChild(n);
+    });
+
+    var note = sh.later(["US12", "US13", "US38"],
+      "A summary of the week and a dashboard that reorders itself around how you use it come in later versions.");
+    if (note) node.appendChild(note);
+    return node;
+  }
+
+  App.views.dashboard = dashboard;
+  App.views.summaryCard = summaryCard;
+})();
+
+
+/* ===== js/views/tasks.js ===== */
+/* ===========================================================================
+   views/tasks.js
+   US01 to US07                                   Sprint 1
+   US08 Reopen, US09 Overdue                      Sprint 2
+   US32 Set Reminder, US34 Edit Reminder          Sprint 3
+   US39 Search, US40 Filter, US41 Sort            Sprint 3
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+  var D = App.dates;
+  var sh = App.shared;
+
+  /* List controls. Kept in memory, not saved: a search should not still be
+     applied the next time the user opens the application.               */
+  var query = { text: "", status: "all", priority: "all", sort: "due" };
+
+  var STATUS = [
+    { label: "All", value: "all" }, { label: "Open", value: "open" },
+    { label: "Overdue", value: "overdue" }, { label: "Done", value: "done" }
+  ];
+  var PRIORITY = [
+    { label: "Any", value: "all" }, { label: "High", value: "high" },
+    { label: "Medium", value: "medium" }, { label: "Low", value: "low" }
+  ];
+  var SORTS = [
+    { label: "Due date", value: "due" }, { label: "Priority", value: "priority" },
+    { label: "Newest", value: "newest" }, { label: "A to Z", value: "title" }
+  ];
+
+  // US39 Search Tasks: matches title or description, ignoring case.
+  function matchesText(t, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    return t.title.toLowerCase().indexOf(q) !== -1 ||
+           (t.description || "").toLowerCase().indexOf(q) !== -1;
+  }
+
+  // US40 Filter Tasks
+  function matchesFilters(t) {
+    if (query.status === "open" && t.completed) return false;
+    if (query.status === "done" && !t.completed) return false;
+    if (query.status === "overdue" && (t.completed || !D.overdue(t.dueDate))) return false;
+    if (query.priority !== "all" && t.priority !== query.priority) return false;
+    return true;
+  }
+
+  // US41 Sort Tasks
+  function sortTasks(list) {
+    var by = query.sort;
+    if (by === "due" || !App.has("US41")) return sh.sortByDue(list);
+    return list.slice().sort(function (a, b) {
+      if (by === "priority") {
+        var p = sh.PRIORITY_ORDER[a.priority] - sh.PRIORITY_ORDER[b.priority];
+        if (p) return p;
+        return (a.dueDate || "9999") < (b.dueDate || "9999") ? -1 : 1;
+      }
+      if (by === "newest") return b.createdAt - a.createdAt;
+      return a.title.localeCompare(b.title);
+    });
+  }
+
+  function isDefaultView() {
+    return !query.text && query.status === "all" &&
+           query.priority === "all" && query.sort === "due";
+  }
+
+  /* ------------------------------------------------------ the list --- */
+
+  // The grouped view from Sprint 2: overdue first (US09), then open, then
+  // completed. Used whenever no search, filter or sort is applied.
+  function groupedList(host, tasks) {
+    var sorted = sh.sortByDue(tasks);
+    var late = App.has("US09")
+      ? sorted.filter(function (t) { return !t.completed && D.overdue(t.dueDate); })
+      : [];
+    var open = sorted.filter(function (t) { return !t.completed && late.indexOf(t) === -1; });
+    var done = sorted.filter(function (t) { return t.completed; });
+
+    if (late.length) {
+      host.appendChild(ui.sectionLabel("Overdue (" + late.length + ")"));
+      late.forEach(function (t) { host.appendChild(sh.taskRow(t)); });
+    }
+    host.appendChild(ui.sectionLabel("Open"));
+    if (!open.length) host.appendChild(el("p.body", { text: "Nothing else is open." }));
+    open.forEach(function (t) { host.appendChild(sh.taskRow(t)); });
+    if (done.length) {
+      host.appendChild(ui.sectionLabel("Completed"));
+      done.forEach(function (t) { host.appendChild(sh.taskRow(t)); });
+    }
+  }
+
+  function filteredList(host, tasks) {
+    var results = sortTasks(tasks.filter(function (t) {
+      return matchesText(t, query.text) && matchesFilters(t);
+    }));
+    host.appendChild(el("p.meta.result-count", {
+      text: results.length + (results.length === 1 ? " task" : " tasks")
+    }));
+    if (!results.length) {
+      host.appendChild(ui.emptyState("No matching tasks", "Try a different search or filter."));
+      return;
+    }
+    results.forEach(function (t) { host.appendChild(sh.taskRow(t)); });
+  }
+
+  function tasks() {
+    var d = S.get();
+    var node = el("div.pad");
+
+    if (!d.tasks.length) {
+      node.appendChild(ui.emptyState(
+        "No tasks yet",
+        "Use the button in the corner to add the first one. A title is all you need."
+      ));
+      return node;
+    }
+
+    var listHost = el("div");
+    function paintList() {
+      ui.clear(listHost);
+      if (isDefaultView() || !App.has("US39")) groupedList(listHost, d.tasks);
+      else filteredList(listHost, d.tasks);
+    }
+
+    // US39 to US41. Only the list repaints while typing, so the search
+    // field keeps focus.
+    if (App.has("US39")) {
+      node.appendChild(ui.searchField("Search tasks", query.text, function (v) {
+        query.text = v;
+        paintList();
+      }));
+    }
+    if (App.has("US40")) {
+      var controls = el("div.controls");
+      function paintControls() {
+        ui.clear(controls);
+        controls.appendChild(el("p.control-label", { text: "Status" }));
+        controls.appendChild(ui.choiceRow(STATUS, query.status, function (v) {
+          query.status = v; paintControls(); paintList();
+        }));
+        controls.appendChild(el("p.control-label", { text: "Priority" }));
+        controls.appendChild(ui.choiceRow(PRIORITY, query.priority, function (v) {
+          query.priority = v; paintControls(); paintList();
+        }));
+        if (App.has("US41")) {
+          controls.appendChild(el("p.control-label", { text: "Sort by" }));
+          controls.appendChild(ui.choiceRow(SORTS, query.sort, function (v) {
+            query.sort = v; paintControls(); paintList();
+          }));
+        }
+      }
+      paintControls();
+      node.appendChild(controls);
+    }
+
+    node.appendChild(listHost);
+    paintList();
+
+    var note = sh.later(["US39", "US40", "US41"],
+      "Searching, filtering and sorting the list come in a later version.");
+    if (note) node.appendChild(note);
+    return node;
+  }
+
+  /* --------------------------------------------------- reminder field ---
+     US32 and US34. Returns the control and a getter for its value.     */
+  function reminderField(existing) {
+    var on = !!(existing && existing.reminder);
+    var value = on ? existing.reminder.at : "";
+    var host = el("div");
+    var input = el("input.input", { type: "datetime-local", value: value });
+    input.addEventListener("change", function () { value = input.value; });
+
+    function paint() {
+      ui.clear(host);
+      host.appendChild(ui.choiceRow([
+        { label: "No reminder", value: "off" },
+        { label: "Remind me", value: "on" }
+      ], on ? "on" : "off", function (v) {
+        on = v === "on";
+        if (on && !value) {
+          var d = new Date(Date.now() + 3600000);
+          value = D.key(d) + "T" + String(d.getHours()).padStart(2, "0") + ":00";
+          input.value = value;
+        }
+        paint();
+      }));
+      if (on) host.appendChild(el("div.reminder-input", {}, [input]));
+    }
+    paint();
+
+    var perm = App.reminders ? App.reminders.permission() : "unsupported";
+    var hint = perm === "denied" || perm === "unsupported"
+      ? "Notifications are blocked, so reminders will appear inside the app while it is open."
+      : "Reminders appear while the app is open in a browser tab.";
+
+    return {
+      node: ui.field("Reminder", host, hint),
+      get: function () { return on && value ? value : null; }
+    };
+  }
+
+  /* ------------------------------------------------------ the form --- */
+
+  // US01, US02, US05, US06 when creating. US03 when editing.
+  // US32 adds the reminder field.
+  function taskForm(taskId) {
+    var existing = taskId ? S.findTask(taskId) : null;
+    var withReminder = App.has("US32") && S.get().modules.reminders;
+
+    ui.openSheet(existing ? "Edit task" : "New task", function (body, close) {
+      var titleInput = ui.input({
+        placeholder: "What needs doing?",
+        value: existing ? existing.title : ""
+      });
+      var descInput = ui.textarea({
+        placeholder: "Anything you want to remember about it",
+        value: existing ? existing.description : ""
+      });
+
+      var priority = existing ? existing.priority : "medium";
+      var priorityRow = el("div");
+      function paintPriority() {
+        ui.clear(priorityRow).appendChild(ui.choiceRow([
+          { label: "Low", value: "low" },
+          { label: "Medium", value: "medium" },
+          { label: "High", value: "high" }
+        ], priority, function (v) { priority = v; paintPriority(); }));
+      }
+      paintPriority();
+
+      var due = existing && existing.dueDate ? "keep" : "none";
+      var dueRow = el("div");
+      function paintDue() {
+        var opts = sh.DUE_CHOICES.slice();
+        if (existing && existing.dueDate) {
+          opts.unshift({ label: "Keep " + D.format(existing.dueDate), value: "keep" });
+        }
+        ui.clear(dueRow).appendChild(
+          ui.choiceRow(opts, due, function (v) { due = v; paintDue(); })
+        );
+      }
+      paintDue();
+
+      var rem = withReminder ? reminderField(existing) : null;
+
+      function save() {
+        var title = titleInput.value.trim();
+        if (!title) { titleInput.focus(); return; }
+        var fields = {
+          title: title,
+          description: descInput.value.trim(),
+          priority: priority
+        };
+        if (due !== "keep") fields.dueDate = sh.resolveDue(due);
+
+        if (existing) {
+          S.updateTask(existing.id, fields);
+          if (rem) {
+            var at = rem.get();
+            var cur = existing.reminder ? existing.reminder.at : null;
+            if (at !== cur) S.setReminder(existing.id, at);
+          }
+        } else {
+          var newId = S.addTask(fields);
+          if (rem && rem.get()) S.setReminder(newId, rem.get());
+        }
+        if (rem && rem.get() && App.reminders) App.reminders.requestPermission();
+        close();
+      }
+
+      titleInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") save();
+      });
+
+      body.appendChild(ui.field("Title", titleInput));
+      body.appendChild(ui.field("Description", descInput, "Optional."));
+      body.appendChild(ui.field("Priority", priorityRow));
+      body.appendChild(ui.field("Due date", dueRow));
+      if (rem) body.appendChild(rem.node);
+      body.appendChild(ui.button(existing ? "Save changes" : "Save task", save));
+    });
+  }
+
+  /* ---------------------------------------------------- the detail --- */
+
+  // US04 View Task Details, with US03, US07, US08, US34 available.
+  function taskDetail(taskId) {
+    var task = S.findTask(taskId);
+    if (!task) {
+      return el("div.pad", {}, [ui.emptyState("Task not found", "It may have been deleted.")]);
+    }
+    var r = task.reminder;
+    var showReminder = App.has("US32") && S.get().modules.reminders;
+
+    var actions = [];
+    if (!task.completed) {
+      actions.push(ui.button("Mark complete", function () { S.setTaskComplete(task.id, true); }));
+    } else if (App.has("US08")) {
+      actions.push(ui.button("Reopen task", function () { S.setTaskComplete(task.id, false); }));
+    }
+    actions.push(ui.button("Edit", function () { taskForm(task.id); }, "ghost"));
+    actions.push(ui.button("Delete", function () {
+      ui.removeWithUndo("Delete this task? This cannot be undone.", "Task deleted",
+        function () { return S.deleteTask(task.id); },
+        function () { App.app.go("tasks"); });
+    }, "danger"));
+
+    var reminderBlock = null;
+    if (showReminder) {
+      if (!r) {
+        reminderBlock = el("p.body", { text: "No reminder is set. Use Edit to add one." });
+      } else {
+        // US34: switch a reminder off without losing its time.
+        reminderBlock = el("div.card", {}, [
+          el("p.card-strong", { text: D.formatDateTime(r.at) }),
+          el("p.meta", {
+            text: r.firedAt ? "Delivered."
+                : r.enabled ? "Will remind you at this time."
+                : "Switched off."
+          }),
+          App.has("US34") && !r.firedAt
+            ? ui.toggle(r.enabled, "Reminder on", function (v) {
+                S.setReminderEnabled(task.id, v);
+              })
+            : null,
+          App.has("US34")
+            ? el("button.link.is-danger", {
+                type: "button", text: "Remove reminder",
+                onclick: function () { S.setReminder(task.id, null); }
+              })
+            : null
+        ]);
+      }
+    }
+
+    return el("div.pad", {}, [
+      ui.button("Back", function () { App.app.go("tasks"); }, "ghost"),
+      el("h1.title", { text: task.title }),
+      el("div.pill-row", {}, [
+        el("span.pill", { text: sh.PRIORITY_LABEL[task.priority] + " priority" }),
+        el("span.pill", { text: D.format(task.dueDate) }),
+        task.completed ? el("span.pill.is-strong", { text: "Complete" }) : null,
+        !task.completed && D.overdue(task.dueDate)
+          ? el("span.pill.is-late", { text: "Overdue" }) : null
+      ]),
+      ui.sectionLabel("Description"),
+      el("p.body", { text: task.description || "No description was added." }),
+      showReminder ? ui.sectionLabel("Reminder") : null,
+      reminderBlock,
+      el("div.stack", {}, actions),
+      task.completed && !App.has("US08")
+        ? App.ui.laterNote("Reopening a completed task comes in a later version.")
+        : null
+    ]);
+  }
+
+  App.views.tasks = tasks;
+  App.views.taskForm = taskForm;
+  App.views.taskDetail = taskDetail;
+  App.views._taskQuery = query; // exposed for the smoke test
+})();
+
+
+/* ===== js/views/habits.js ===== */
+/* ===========================================================================
+   views/habits.js
+   US14 Create, US16 Complete                       Sprint 1
+   US15 Frequency, US17 Progress, US18 Edit         Sprint 2
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+  var D = App.dates;
+  var sh = App.shared;
+
+  function habits() {
+    var d = S.get();
+    var node = el("div.pad");
+
+    if (!d.habits.length) {
+      node.appendChild(ui.emptyState(
+        "No habits yet",
+        "Add something you want to do regularly, then tick off each day you manage it."
+      ));
+      return node;
+    }
+
+    var week = D.weekKeys();
+    var today = D.today();
+
+    d.habits.forEach(function (h) {
+      var p = S.habitProgress(h);
+
+      var strip = el("div.week");
+      week.forEach(function (dayKey, i) {
+        var done = h.completions.indexOf(dayKey) !== -1;
+        var future = dayKey > today;
+        strip.appendChild(el("div.week-day", {}, [
+          el("button.dot" + (done ? ".is-on" : "") +
+             (dayKey === today && !done ? ".is-today" : "") +
+             (S.isRecent && S.isRecent(h.id + ":" + dayKey) ? ".is-fresh" : ""), {
+            type: "button",
+            disabled: future,
+            "aria-label": h.name + " on " + D.format(dayKey),
+            "aria-pressed": String(done),
+            onclick: function () { S.toggleHabitDay(h.id, dayKey); }
+          }),
+          el("span.week-label", { text: D.WEEK_LABELS[i] })
+        ]));
+      });
+
+      var progressText;
+      if (App.has("US17")) {
+        progressText = p.doneThisWeek + " of " + p.target + " this week" +
+          (p.met ? "  \u00b7  target met" : "") +
+          (p.streak !== null && p.streak > 1 ? "  \u00b7  " + p.streak + " day streak" : "");
+      } else {
+        progressText = p.doneThisWeek + " of 7 days this week";
+      }
+
+      node.appendChild(el("div.card", {}, [
+        el("div.head-row", {}, [
+          el("span.card-strong", { text: h.name }),
+          App.has("US18")
+            ? el("button.link", {
+                type: "button", text: "Edit",
+                onclick: function () { habitForm(h.id); }
+              })
+            : null
+        ]),
+        App.has("US15") ? el("p.meta", { text: S.FREQUENCY_LABELS[h.frequency] }) : null,
+        strip,
+        App.has("US17") ? sh.meter(p.ratio, false) : null,
+        el("p.meta", { text: progressText })
+      ]));
+    });
+
+    var note = sh.later(["US15", "US17", "US18"],
+      "Choosing how often a habit repeats, editing it, and progress against a target come in a later version.");
+    if (note) node.appendChild(note);
+    return node;
+  }
+
+  // US14 Create a Habit, US15 Set Habit Frequency, US18 edit and remove.
+  function habitForm(habitId) {
+    var existing = habitId
+      ? S.get().habits.filter(function (h) { return h.id === habitId; })[0]
+      : null;
+
+    ui.openSheet(existing ? "Edit habit" : "New habit", function (body, close) {
+      var nameInput = ui.input({
+        placeholder: "Read 20 minutes",
+        value: existing ? existing.name : ""
+      });
+
+      var freq = existing ? existing.frequency : "daily";
+      var freqRow = el("div");
+      function paintFreq() {
+        ui.clear(freqRow).appendChild(ui.choiceRow([
+          { label: "Daily", value: "daily" },
+          { label: "3 a week", value: "threePerWeek" },
+          { label: "Weekly", value: "weekly" }
+        ], freq, function (v) { freq = v; paintFreq(); }));
+      }
+      paintFreq();
+
+      function save() {
+        var name = nameInput.value.trim();
+        if (!name) { nameInput.focus(); return; }
+        if (existing) S.updateHabit(existing.id, { name: name, frequency: freq });
+        else S.addHabit(name, freq);
+        close();
+      }
+
+      nameInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") save();
+      });
+
+      body.appendChild(ui.field("Habit name", nameInput,
+        App.has("US15") ? null : "Tracked daily for now. Choosing a frequency comes in a later version."));
+      if (App.has("US15")) body.appendChild(ui.field("How often", freqRow));
+      body.appendChild(ui.button(existing ? "Save changes" : "Save habit", save));
+
+      if (existing && App.has("US18")) {
+        body.appendChild(ui.button("Remove habit", function () {
+          ui.removeWithUndo("Remove this habit? Its history will be deleted too.", "Habit removed",
+            function () { return S.deleteHabit(existing.id); }, close);
+        }, "danger"));
+      }
+    });
+  }
+
+  App.views.habits = habits;
+  App.views.habitForm = habitForm;
+})();
+
+
+/* ===== js/views/money.js ===== */
+/* ===========================================================================
+   views/money.js
+   US19 Create Budget, US23 Record Expense                    Sprint 1
+   US20 Period, US21 Remaining, US22 Edit Budget              Sprint 2
+   US24 Category, US25 Edit Expense, US26 History,
+   US27 Compare With Budget                                   Sprint 3
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+  var D = App.dates;
+  var sh = App.shared;
+
+  var range = "period"; // US26, kept in memory only
+
+  /* -------------------------------------------------------- budget --- */
+  function budgetCard() {
+    var d = S.get();
+    if (!d.budget) {
+      return el("div.card", {}, [
+        el("p.body", { text: "No budget set yet." }),
+        ui.button("Set a budget", function () { budgetForm(); })
+      ]);
+    }
+
+    var periodLabel = d.budget.period === "weekly" ? "Weekly budget" : "Monthly budget";
+
+    if (!App.has("US21")) {
+      // Sprint 1: the amount only. Nothing is subtracted yet.
+      return el("div.card", {}, [
+        el("p.meta", { text: periodLabel }),
+        el("p.amount", { text: ui.money(d.budget.amount) }),
+        el("p.meta", { text: "Set on " + D.format(d.budget.startedAt) })
+      ]);
+    }
+
+    var s = S.budgetSummary();
+    return el("div.card", {}, [
+      el("p.meta", { text: periodLabel }),
+      el("p.amount" + (s.remaining < 0 ? ".is-over" : ""), {
+        text: ui.money(s.remaining) + " left"
+      }),
+      sh.meter(s.ratio, s.remaining < 0),
+      el("p.meta", {
+        text: ui.money(s.spent) + " spent of " + ui.money(s.amount) +
+              " since " + D.format(s.from)
+      }),
+      App.has("US22")
+        ? el("div.row-actions", {}, [
+            el("button.link", {
+              type: "button", text: "Edit",
+              onclick: function () { budgetForm(); }
+            }),
+            el("button.link.is-danger", {
+              type: "button", text: "Delete",
+              onclick: function () {
+                ui.confirmThen("Delete this budget?", function () { S.deleteBudget(); });
+              }
+            })
+          ])
+        : null
+    ]);
+  }
+
+  /* --------------------------------------------- US27 comparison ----- */
+  function comparison() {
+    if (!App.has("US27")) return null;
+    var c = S.budgetComparison();
+    if (!c) return null;
+
+    var statusText = {
+      "over": "You have gone over this budget.",
+      "ahead": "Spending is ahead of pace. " + Math.round(c.used * 100) +
+               " percent of the budget is gone, " + Math.round(c.elapsed * 100) +
+               " percent of the period has passed.",
+      "on-track": "Spending is on pace. " + Math.round(c.used * 100) +
+                  " percent of the budget is gone, " + Math.round(c.elapsed * 100) +
+                  " percent of the period has passed."
+    }[c.status];
+
+    var node = el("div.card.compare", {}, [
+      el("p.compare-status.is-" + c.status, { text: statusText })
+    ]);
+
+    if (!c.rows.length) {
+      node.appendChild(el("p.meta", { text: "No spending recorded in this period yet." }));
+    } else {
+      c.rows.forEach(function (r) {
+        node.appendChild(el("div.cat-row", {}, [
+          el("div.head-row", {}, [
+            el("span.cat-name", { text: r.label }),
+            el("span.cat-amount", {
+              text: ui.money(r.spent) + "  \u00b7  " +
+                    Math.round(r.shareOfBudget * 100) + "% of budget"
+            })
+          ]),
+          sh.meter(r.shareOfBudget, false)
+        ]));
+      });
+    }
+    return el("div", {}, [ui.sectionLabel("Where it went"), node]);
+  }
+
+  /* ------------------------------------------------- expense rows ---- */
+  function expenseRow(e) {
+    var editable = App.has("US25");
+    var fresh = S.isRecent && S.isRecent(e.id) ? ".is-fresh" : "";
+    return el("div.row" + (editable ? "" : ".is-static") + fresh, {
+      role: editable ? "button" : null,
+      tabindex: editable ? "0" : null,
+      onclick: editable ? function () { expenseForm(e.id); } : null,
+      onkeydown: editable ? function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); expenseForm(e.id); }
+      } : null
+    }, [
+      el("div.row-body", {}, [
+        el("p.row-title", { text: e.description }),
+        el("p.row-meta", {
+          text: D.format(e.date) +
+                (App.has("US24") ? "  \u00b7  " + S.categoryLabel(e.category) : "")
+        })
+      ]),
+      el("span.row-amount", { text: ui.money(e.amount) })
+    ]);
+  }
+
+  // US26 View Expense History
+  function history() {
+    var node = el("div");
+    var chooser = el("div");
+    var list = el("div");
+
+    function paint() {
+      ui.clear(chooser).appendChild(ui.choiceRow([
+        { label: "This period", value: "period" },
+        { label: "Last month", value: "last-month" },
+        { label: "All", value: "all" }
+      ], range, function (v) { range = v; paint(); }));
+
+      ui.clear(list);
+      var h = S.expenseHistory(range);
+      list.appendChild(el("p.meta.result-count", {
+        text: h.count + (h.count === 1 ? " expense" : " expenses") +
+              "  \u00b7  " + ui.money(h.total) + " total"
+      }));
+      if (!h.count) {
+        list.appendChild(ui.emptyState("Nothing in this range", "Try a wider range."));
+        return;
+      }
+      h.groups.forEach(function (g) {
+        list.appendChild(el("div.group-head", {}, [
+          el("span", { text: g.label }),
+          el("span", { text: ui.money(g.total) })
+        ]));
+        g.items.forEach(function (e) { list.appendChild(expenseRow(e)); });
+      });
+    }
+    paint();
+    node.appendChild(chooser);
+    node.appendChild(list);
+    return node;
+  }
+
+  /* ---------------------------------------------------------- screen --- */
+  function money() {
+    var d = S.get();
+    var node = el("div.pad");
+
+    if (d.modules.budget) {
+      node.appendChild(ui.sectionLabel("Budget"));
+      node.appendChild(budgetCard());
+      if (d.modules.expenses && d.budget) {
+        var cmp = comparison();
+        if (cmp) node.appendChild(cmp);
+      }
+    }
+
+    if (d.modules.expenses) {
+      node.appendChild(ui.sectionLabel(App.has("US26") ? "Expense history" : "Recorded expenses"));
+      if (!d.expenses.length) {
+        node.appendChild(ui.emptyState(
+          "Nothing recorded yet",
+          "Use the button in the corner to record what you spend."
+        ));
+      } else if (App.has("US26")) {
+        node.appendChild(history());
+      } else {
+        d.expenses.slice(0, 20).forEach(function (e) { node.appendChild(expenseRow(e)); });
+      }
+    }
+
+    var note = sh.later(["US21", "US24", "US25", "US26", "US27"],
+      App.has("US21")
+        ? "Spending categories, editing an expense, a full history and a comparison with the budget come in a later version."
+        : "How much of the budget is left, spending categories and a full expense history come in later versions.");
+    if (note) node.appendChild(note);
+    return node;
+  }
+
+  /* ----------------------------------------------------------- forms --- */
+
+  // US19 Create a Budget, US20 Set a Budget Period, US22 edit.
+  function budgetForm() {
+    var existing = S.get().budget;
+    ui.openSheet(existing ? "Edit budget" : "Set a budget", function (body, close) {
+      var amountInput = ui.input({
+        placeholder: "900.00", inputmode: "decimal",
+        value: existing ? String(existing.amount) : ""
+      });
+      var period = existing ? existing.period : "monthly";
+      var periodRow = el("div");
+      function paintPeriod() {
+        ui.clear(periodRow).appendChild(ui.choiceRow([
+          { label: "Weekly", value: "weekly" },
+          { label: "Monthly", value: "monthly" }
+        ], period, function (v) { period = v; paintPeriod(); }));
+      }
+      paintPeriod();
+
+      function save() {
+        var amount = Number(String(amountInput.value).replace(/[^0-9.]/g, ""));
+        if (!isFinite(amount) || amount <= 0) { amountInput.focus(); return; }
+        S.setBudget(amount, period);
+        close();
+      }
+      amountInput.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+
+      body.appendChild(ui.field("Amount", amountInput,
+        App.has("US20") ? null : "Monthly for now. Other periods come in a later version."));
+      if (App.has("US20")) body.appendChild(ui.field("Period", periodRow));
+      body.appendChild(ui.button("Save budget", save));
+    });
+  }
+
+  // US23 Record an Expense, US24 Category, US25 edit and delete.
+  function expenseForm(expenseId) {
+    var existing = expenseId
+      ? S.get().expenses.filter(function (e) { return e.id === expenseId; })[0]
+      : null;
+
+    ui.openSheet(existing ? "Edit expense" : "Record expense", function (body, close) {
+      var amountInput = ui.input({
+        placeholder: "62.40", inputmode: "decimal",
+        value: existing ? String(existing.amount) : ""
+      });
+      var whatInput = ui.input({
+        placeholder: "Groceries",
+        value: existing ? existing.description : ""
+      });
+
+      var category = existing ? existing.category : "food";
+      var catRow = el("div");
+      function paintCat() {
+        ui.clear(catRow).appendChild(
+          el("div.choices.wrap", {}, S.CATEGORIES.map(function (c) {
+            var active = c.value === category;
+            return el("button.choice" + (active ? ".is-active" : ""), {
+              type: "button", text: c.label,
+              onclick: function () { category = c.value; paintCat(); }
+            });
+          }))
+        );
+      }
+      paintCat();
+
+      var when = existing ? "keep" : "today";
+      var whenRow = el("div");
+      function paintWhen() {
+        var opts = [{ label: "Today", value: "today" }, { label: "Yesterday", value: "yesterday" }];
+        if (existing) opts.unshift({ label: "Keep " + D.format(existing.date), value: "keep" });
+        ui.clear(whenRow).appendChild(ui.choiceRow(opts, when, function (v) { when = v; paintWhen(); }));
+      }
+      paintWhen();
+
+      function save() {
+        var amount = Number(String(amountInput.value).replace(/[^0-9.]/g, ""));
+        var what = whatInput.value.trim();
+        if (!isFinite(amount) || amount <= 0) { amountInput.focus(); return; }
+        if (!what) { whatInput.focus(); return; }
+        var date = when === "keep" ? existing.date
+                 : when === "today" ? D.today() : D.shift(-1);
+        if (existing) {
+          S.updateExpense(existing.id, {
+            amount: amount, description: what, date: date,
+            category: App.has("US24") ? category : existing.category
+          });
+        } else {
+          S.addExpense({ amount: amount, description: what, date: date, category: category });
+        }
+        close();
+      }
+      whatInput.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+
+      body.appendChild(ui.field("Amount", amountInput));
+      body.appendChild(ui.field("What was it for?", whatInput));
+      if (App.has("US24")) body.appendChild(ui.field("Category", catRow));
+      body.appendChild(ui.field("When", whenRow));
+      body.appendChild(ui.button(existing ? "Save changes" : "Save expense", save));
+
+      if (existing && App.has("US25")) {
+        body.appendChild(ui.button("Delete expense", function () {
+          ui.removeWithUndo("Delete this expense?", "Expense deleted",
+            function () { return S.deleteExpense(existing.id); }, close);
+        }, "danger"));
+      }
+    });
+  }
+
+  App.views.money = money;
+  App.views.budgetForm = budgetForm;
+  App.views.expenseForm = expenseForm;
+  App.views._moneyRange = function (v) { if (v) range = v; return range; };
+})();
+
+
+/* ===== js/views/notes.js ===== */
+/* ===========================================================================
+   views/notes.js
+   US28 Create, US29 Edit, US30 Delete     Sprint 2
+   US31 Search Notes                       Sprint 3
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+App.views = App.views || {};
+
+(function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+  var sh = App.shared;
+
+  var search = ""; // in memory only
+
+  // US31: matches the title or the body, ignoring case.
+  function matches(n, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    return n.title.toLowerCase().indexOf(q) !== -1 ||
+           (n.body || "").toLowerCase().indexOf(q) !== -1;
+  }
+
+  function noteCard(n) {
+    var fresh = S.isRecent && S.isRecent(n.id) ? ".is-fresh" : "";
+    return el("div.card.is-clickable" + fresh, {
+      role: "button", tabindex: "0",
+      onclick: function () { noteForm(n.id); },
+      onkeydown: function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); noteForm(n.id); }
+      }
+    }, [
+      el("p.card-strong", { text: n.title }),
+      n.body ? el("p.note-body", { text: n.body }) : null
+    ]);
+  }
+
+  function notes() {
+    var d = S.get();
+    var node = el("div.pad");
+
+    if (!d.notes.length) {
+      node.appendChild(ui.emptyState(
+        "No notes yet",
+        "Use the button in the corner to write the first one."
+      ));
+      return node;
+    }
+
+    var list = el("div");
+    function paint() {
+      ui.clear(list);
+      var shown = d.notes.filter(function (n) { return matches(n, search); });
+      if (search) {
+        list.appendChild(el("p.meta.result-count", {
+          text: shown.length + (shown.length === 1 ? " note" : " notes")
+        }));
+      }
+      if (!shown.length) {
+        list.appendChild(ui.emptyState("No matching notes", "Try a different word."));
+        return;
+      }
+      shown.forEach(function (n) { list.appendChild(noteCard(n)); });
+    }
+
+    if (App.has("US31")) {
+      node.appendChild(ui.searchField("Search notes", search, function (v) {
+        search = v;
+        paint();
+      }));
+    }
+    node.appendChild(list);
+    paint();
+
+    var note = sh.later(["US31"], "Searching notes comes in a later version.");
+    if (note) node.appendChild(note);
+    return node;
+  }
+
+  function noteForm(noteId) {
+    var existing = noteId
+      ? S.get().notes.filter(function (n) { return n.id === noteId; })[0]
+      : null;
+
+    ui.openSheet(existing ? "Edit note" : "New note", function (body, close) {
+      var titleInput = ui.input({ placeholder: "Title", value: existing ? existing.title : "" });
+      var bodyInput = ui.textarea({
+        placeholder: "Write anything you want to keep.",
+        value: existing ? existing.body : ""
+      });
+
+      function save() {
+        var title = titleInput.value.trim();
+        if (!title) { titleInput.focus(); return; }
+        if (existing) S.updateNote(existing.id, { title: title, body: bodyInput.value.trim() });
+        else S.addNote({ title: title, body: bodyInput.value.trim() });
+        close();
+      }
+
+      body.appendChild(ui.field("Title", titleInput));
+      body.appendChild(ui.field("Note", bodyInput));
+      body.appendChild(ui.button(existing ? "Save changes" : "Save note", save));
+
+      if (existing) {
+        body.appendChild(ui.button("Delete note", function () {
+          ui.removeWithUndo("Delete this note?", "Note deleted",
+            function () { return S.deleteNote(existing.id); }, close);
+        }, "danger"));
+      }
+    });
+  }
+
+  App.views.notes = notes;
+  App.views.noteForm = noteForm;
+  App.views._notesSearch = function (v) { if (v !== undefined) search = v; return search; };
+})();
+
+
+/* ===== js/app.js ===== */
+/* ===========================================================================
+   app.js
+   Which screen is showing, the bottom navigation built from the module
+   choice, and a full redraw whenever state changes.
+   =========================================================================== */
+
+var App = window.App || {};
+window.App = App;
+
+App.app = (function () {
+  var el = App.ui.el;
+  var ui = App.ui;
+  var S = App.state;
+
+  var current = "dashboard";
+  var openTaskId = null;
+  var entering = false; // US53: true for the one redraw after changing screen
+
+  var TABS = [
+    { id: "dashboard", label: "Today", module: null },
+    { id: "tasks", label: "Tasks", module: null },
+    { id: "habits", label: "Habits", module: "habits" },
+    { id: "money", label: "Money", module: "money" },
+    { id: "notes", label: "Notes", module: "notes", story: "US28" }
+  ];
+
+  var TITLES = {
+    dashboard: App.config.name, tasks: "Tasks", habits: "Habits",
+    money: "Money", notes: "Notes", taskDetail: "Task", settings: "Settings"
+  };
+
+  var ADD_ACTION = {
+    tasks: function () { App.views.taskForm(null); },
+    habits: function () { App.views.habitForm(null); },
+    money: function () {
+      if (S.get().modules.expenses) App.views.expenseForm(null);
+      else App.views.budgetForm();
+    },
+    notes: function () { App.views.noteForm(null); }
+  };
+
+  function visibleTabs() {
+    var m = S.get().modules;
+    return TABS.filter(function (t) {
+      if (t.story && !App.has(t.story)) return false;
+      if (t.module === null) return true;
+      if (t.module === "money") return m.budget || m.expenses;
+      return !!m[t.module];
+    });
+  }
+
+  function go(screen) {
+    entering = screen !== current;
+    current = screen;
+    if (screen !== "taskDetail") openTaskId = null;
+    // US38: every visit to a module counts towards the dashboard order.
+    if (screen === "tasks" || screen === "habits" || screen === "money" || screen === "notes") {
+      S.recordVisit(screen);
+    }
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function openTask(id) {
+    entering = true;
+    openTaskId = id;
+    current = "taskDetail";
+    S.recordVisit("tasks");
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function screenNode() {
+    switch (current) {
+      case "tasks": return App.views.tasks();
+      case "habits": return App.views.habits();
+      case "money": return App.views.money();
+      case "notes": return App.views.notes();
+      case "taskDetail": return App.views.taskDetail(openTaskId);
+      case "settings": return App.views.settings();
+      default: return App.views.dashboard();
+    }
+  }
+
+  /* US52 See Connection Status. Sprint 5. Only shown while offline, and it
+     says the useful thing: nothing is lost, because nothing needs a server. */
+  function connectionPill() {
+    if (!App.has("US52") || navigator.onLine !== false) return null;
+    return el("span.conn-pill", {
+      role: "status",
+      title: "No internet connection. Everything still works and saves to this device."
+    }, [el("span.conn-dot", { "aria-hidden": "true" }), "Offline"]);
+  }
+
+  // US56 Choose a Theme. "device" follows the phone or computer setting.
+  function applyTheme() {
+    if (!App.has("US56")) return;
+    var t = S.get().theme;
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    else document.documentElement.removeAttribute("data-theme");
+  }
+
+  function render() {
+    var root = document.getElementById("app");
+    ui.clear(root);
+    var d = S.get();
+    applyTheme();
+
+    // US35 gates everything. Nothing else is reachable until it is done.
+    if (!d.setupComplete) {
+      root.appendChild(App.views.onboarding());
+      return;
+    }
+
+    var allowed = visibleTabs().map(function (t) { return t.id; });
+    var special = current === "taskDetail" || (current === "settings" && App.has("US36"));
+    if (!special && allowed.indexOf(current) === -1) current = "dashboard";
+
+    var hasSettings = App.has("US36") && !!App.views.settings;
+    // US55: the screen's module colour. Set on body too, so sheets and
+    // toasts, which sit outside #app, take the same colour.
+    var screenKey = current === "taskDetail" ? "tasks" : current;
+    root.setAttribute("data-screen", screenKey);
+    document.body.setAttribute("data-screen", screenKey);
+    root.appendChild(el("header.bar", {}, [
+      el("h1.bar-title", { text: TITLES[current] || App.config.name }),
+      connectionPill(),
+      hasSettings && current !== "settings"
+        ? el("button.bar-action", {
+            type: "button", text: "Settings", "aria-label": "Settings",
+            onclick: function () { go("settings"); }
+          })
+        : null
+    ]));
+
+    var main = el("main.main" + (entering && App.has("US53") ? ".is-entering" : ""), {}, [screenNode()]);
+    entering = false;
+    root.appendChild(main);
+
+    var add = ADD_ACTION[current];
+    if (add) {
+      root.appendChild(el("button.fab", {
+        type: "button", "aria-label": "Add", text: "+", onclick: add
+      }));
+    }
+
+    var nav = el("nav.nav", { "aria-label": "Sections" });
+    visibleTabs().forEach(function (t) {
+      var active = t.id === current || (current === "taskDetail" && t.id === "tasks");
+      nav.appendChild(el("button.nav-item" + (active ? ".is-active" : ""), {
+        type: "button",
+        "data-tab": t.id,
+        "aria-current": active ? "page" : null,
+        text: t.label,
+        onclick: function () { go(t.id); }
+      }));
+    });
+    root.appendChild(nav);
+  }
+
+  /* US51 Use the Application Offline. Sprint 4.
+     Sprint 3 testing found that a hosted copy could not be reloaded with
+     no connection (test T3). The service worker in sw.js keeps a copy of
+     every file on the device, so the page opens offline as well. Service
+     workers only run over http or https, so a copy opened from a file
+     skips this, and it does not need it: the files are already local.    */
+  function registerOffline() {
+    if (!App.has("US51") || !("serviceWorker" in navigator)) return;
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    navigator.serviceWorker.register("sw.js").catch(function (err) {
+      console.warn("Offline support could not be set up.", err);
+    });
+  }
+
+  function watchConnection() {
+    if (!App.has("US52")) return;
+    window.addEventListener("offline", function () {
+      render();
+      ui.toast("You're offline", "Everything still works and saves to this device.", 5000);
+    });
+    window.addEventListener("online", function () {
+      render();
+      ui.toast("Back online", "Nothing needed syncing. Your data never left this device.", 4000);
+    });
+  }
+
+  function start() {
+    S.subscribe(render);
+    render();
+    if (App.reminders) App.reminders.start();
+    registerOffline();
+    watchConnection();
+  }
+
+  return { start: start, go: go, openTask: openTask, render: render, visibleTabs: visibleTabs };
+})();
+
+document.addEventListener("DOMContentLoaded", function () {
+  App.app.start();
+});
+
+  </script>
+</body>
+</html>

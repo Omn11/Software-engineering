@@ -1,0 +1,14 @@
+{
+  "name": "personal-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tasks, habits, budget, expenses and notes in one place. Everything stays on the device and it works offline.",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "python3 build.py && node tests/smoke.js",
+    "test:offline": "python3 build.py && python3 tests/offline_test.py"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}

@@ -1,0 +1,77 @@
+{
+ "build": "dist/sprint-5",
+ "results": [
+  {
+   "test": "T1",
+   "check": "app opens from a file with no network",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T1",
+   "check": "tasks, habits, money and notes all work offline",
+   "pass": true,
+   "detail": "{\"tasks\": 1, \"habits\": 1, \"expenses\": 1, \"notes\": 1, \"online\": false}"
+  },
+  {
+   "test": "T1",
+   "check": "every screen renders offline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T1",
+   "check": "no request leaves the device",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T2",
+   "check": "browser reports offline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T2",
+   "check": "app keeps working after wifi drops mid-use",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T6",
+   "check": "no requests made while in use offline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T5",
+   "check": "a due reminder is delivered while offline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T7",
+   "check": "the app shows that it is offline",
+   "pass": true,
+   "detail": "Offline"
+  },
+  {
+   "test": "T3",
+   "check": "data is all there after an offline reload",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T3",
+   "check": "page can be reloaded while offline",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "test": "T4",
+   "check": "information entered offline is still there online",
+   "pass": true,
+   "detail": "{\"task\": true, \"note\": true, \"expense\": true}"
+  }
+ ]
+}

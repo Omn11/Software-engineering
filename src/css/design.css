@@ -1,0 +1,394 @@
+/* ===========================================================================
+   design.css                                   Sprint 5, Interactive Design
+   US55 Refreshed Visual Design, US53 Visual Feedback on Actions,
+   US52 See Connection Status, US56 Choose a Theme
+
+   Loaded after styles.css, in the Sprint 5 build only, so every earlier
+   sprint build still looks the way it did when it was reviewed.
+
+   THE IDEA
+   A personal organizer is a ring binder with coloured divider tabs. Each
+   module has its own colour and keeps it everywhere: on its tab in the
+   navigation, on the band at the top of its screen, on the edge of its
+   items, on its buttons. The colour tells you where you are.
+
+       Today     navy        the binder cover
+       Tasks     cobalt
+       Habits    leaf green
+       Money     marigold
+       Notes     violet
+
+   NO WEB FONTS, ON PURPOSE
+   Downloading a font would add a network request, and the app must work
+   with no internet connection (Sprint 3 testing, Sprint 4 US51). So the
+   type uses fonts already on the device: a rounded face for headings
+   where the system has one, the system face for everything else.
+
+   MOTION
+   Motion only answers something the user did: a screen they opened, a
+   task they ticked, an item they added or brought back with Undo. All of
+   it switches off when the device asks for reduced motion.
+   =========================================================================== */
+
+:root {
+  --navy: #18233d;
+  --paper: #eef1f6;
+  --surface: #ffffff;
+  --ink: #18233d;
+  --body: #3f4a62;
+  --muted: #6e7891;
+  --line: #dce2ec;
+  --fill: #f6f8fb;
+  --accent: #18233d;
+  --danger: #c23a2e;
+
+  --tasks: #2d5be3;
+  --habits: #17855a;
+  --money: #d69a12;
+  --notes: #7448d1;
+  --tasks-tint: #e8eefd;
+  --habits-tint: #e3f3eb;
+  --money-tint: #fcf1d9;
+  --notes-tint: #efe9fb;
+  --navy-tint: #e6e9f0;
+
+  --mod: var(--navy);
+  --mod-tint: var(--navy-tint);
+  --on-mod: #ffffff;
+
+  --display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN",
+             "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --navy: #c9d3ec;
+    --paper: #101a2e;
+    --surface: #17223a;
+    --ink: #e9edf6;
+    --body: #c3cbdc;
+    --muted: #8f9ab3;
+    --line: #2a3756;
+    --fill: #1c2843;
+    --accent: #e9edf6;
+    --danger: #f08f84;
+    --tasks: #82a1ff;
+    --habits: #4fcb95;
+    --money: #f2bf4b;
+    --notes: #b597ff;
+    --tasks-tint: #1d2c55;
+    --habits-tint: #173a32;
+    --money-tint: #3a311a;
+    --notes-tint: #2c2450;
+    --navy-tint: #23304f;
+    --on-mod: #101a2e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --navy: #c9d3ec;
+  --paper: #101a2e;
+  --surface: #17223a;
+  --ink: #e9edf6;
+  --body: #c3cbdc;
+  --muted: #8f9ab3;
+  --line: #2a3756;
+  --fill: #1c2843;
+  --accent: #e9edf6;
+  --danger: #f08f84;
+  --tasks: #82a1ff;
+  --habits: #4fcb95;
+  --money: #f2bf4b;
+  --notes: #b597ff;
+  --tasks-tint: #1d2c55;
+  --habits-tint: #173a32;
+  --money-tint: #3a311a;
+  --notes-tint: #2c2450;
+  --navy-tint: #23304f;
+  --on-mod: #101a2e;
+  color-scheme: dark;
+}
+
+/* Each screen takes its module's colour. Marigold is light, so text on
+   it is navy rather than white, in both themes. */
+body[data-screen="tasks"]  { --mod: var(--tasks);  --mod-tint: var(--tasks-tint); }
+body[data-screen="habits"] { --mod: var(--habits); --mod-tint: var(--habits-tint); }
+body[data-screen="money"]  { --mod: var(--money);  --mod-tint: var(--money-tint); --on-mod: #18233d; }
+body[data-screen="notes"]  { --mod: var(--notes);  --mod-tint: var(--notes-tint); }
+
+/* ---------------------------------------------------------------- base -- */
+
+html, body {
+  background: var(--paper);
+  font-family: var(--text);
+}
+
+#app { background: var(--paper); }
+
+@media (min-width: 561px) {
+  #app { box-shadow: 0 0 0 1px var(--line); }
+}
+
+.title, .bar-title, .sheet-title, .empty-title, .amount, .sum-num, .module-name {
+  font-family: var(--display);
+  letter-spacing: -0.015em;
+}
+
+.title { font-size: 30px; font-weight: 800; line-height: 1.1; margin: 0 0 6px; }
+.amount, .sum-num, .row-amount { font-variant-numeric: tabular-nums; }
+.amount { font-weight: 800; }
+
+/* Sentence case labels. The original build set these in capitals. */
+.section-label, .control-label, .group-head {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.section-label { margin: 28px 0 10px; }
+
+/* --------------------------------------------- header with module band -- */
+
+.bar {
+  background: var(--surface);
+  border-top: 5px solid var(--mod);
+  border-bottom: 1px solid var(--line);
+  height: calc(var(--bar-height) + 5px);
+}
+.bar-title { font-size: 18px; font-weight: 800; }
+
+.bar-action {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------------------------------------------------- binder tab nav ---- */
+
+.nav {
+  background: var(--paper);
+  border-top: 0;
+  padding: 0 8px 6px;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.nav-item {
+  --tab: var(--navy);
+  --tab-tint: var(--navy-tint);
+  position: relative;
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background .18s var(--ease), color .18s var(--ease), transform .18s var(--ease);
+}
+.nav-item::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 4px;
+  background: var(--tab);
+  opacity: .55;
+  transition: height .18s var(--ease), opacity .18s var(--ease);
+}
+.nav-item[data-tab="tasks"]  { --tab: var(--tasks);  --tab-tint: var(--tasks-tint); }
+.nav-item[data-tab="habits"] { --tab: var(--habits); --tab-tint: var(--habits-tint); }
+.nav-item[data-tab="money"]  { --tab: var(--money);  --tab-tint: var(--money-tint); }
+.nav-item[data-tab="notes"]  { --tab: var(--notes);  --tab-tint: var(--notes-tint); }
+
+.nav-item.is-active {
+  background: var(--tab-tint);
+  color: var(--ink);
+  box-shadow: none;
+  transform: translateY(2px);
+}
+.nav-item.is-active::before { height: 6px; opacity: 1; }
+.nav-item:hover:not(.is-active)::before { opacity: .9; }
+
+/* ---------------------------------------------------- rows and cards ---- */
+
+.row, .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.row {
+  border-left: 4px solid var(--mod);
+  padding: 13px 14px 13px 12px;
+}
+body[data-screen="dashboard"] .row { border-left-color: var(--tasks); }
+.row:hover { border-color: var(--line); border-left-color: var(--mod); background: var(--fill); }
+body[data-screen="dashboard"] .row:hover { border-left-color: var(--tasks); }
+.row.is-muted { border-left-color: var(--line); }
+.row.is-static:hover { background: var(--surface); }
+
+.card.is-clickable:hover { border-color: var(--mod); }
+body[data-screen="notes"] .card { border-top: 4px solid var(--notes); }
+
+.summary.card { background: var(--navy-tint); border-color: transparent; }
+
+.check {
+  width: 24px; height: 24px; flex-basis: 24px;
+  border-radius: 8px;
+  border-color: var(--muted);
+}
+.check.is-done { background: var(--mod); border-color: var(--mod); }
+body[data-screen="dashboard"] .check.is-done { background: var(--tasks); border-color: var(--tasks); }
+.check.is-done::after { border-color: var(--on-mod); left: 7px; top: 3px; }
+
+.dot.is-on { background: var(--habits); border-color: var(--habits); }
+.dot.is-on::after { border-color: var(--surface); }
+.dot.is-today { border-color: var(--habits); }
+
+.meter { background: var(--fill); border-color: var(--line); }
+.meter-fill { background: var(--mod); }
+body[data-screen="dashboard"] .meter-fill { background: var(--money); }
+
+.chip {
+  background: var(--mod-tint);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.badge { border-radius: 8px; }
+
+/* ----------------------------------------------------------- buttons ---- */
+
+.btn {
+  background: var(--mod);
+  border-color: var(--mod);
+  color: var(--on-mod);
+  border-radius: var(--radius-sm);
+  transition: transform .12s var(--ease), filter .12s var(--ease);
+}
+.btn:hover { opacity: 1; filter: brightness(1.06); }
+.btn:active { transform: scale(.98); }
+.btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.btn.danger { background: var(--surface); color: var(--danger); border-color: var(--line); }
+
+:root:not([data-theme="light"]) .btn { color: var(--on-mod); }
+:root:not([data-theme="light"]) .btn.ghost { color: var(--ink); }
+:root:not([data-theme="light"]) .btn.danger { color: var(--danger); }
+
+.fab {
+  background: var(--mod);
+  color: var(--on-mod);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(24, 35, 61, .22);
+  transition: transform .15s var(--ease);
+}
+.fab:active { transform: scale(.94); }
+
+.choice.is-active { background: var(--mod-tint); border-color: var(--mod); color: var(--ink); }
+.switch.is-on { background: var(--mod); border-color: var(--mod); }
+:root:not([data-theme="light"]) .switch.is-on .knob { background: var(--surface); }
+
+.input:focus { outline: 2px solid var(--mod); outline-offset: 1px; border-color: var(--mod); }
+
+:focus-visible { outline: 3px solid var(--mod); outline-offset: 2px; }
+.nav-item:focus-visible { outline-color: var(--tab); outline-offset: -3px; }
+
+/* ------------------------------------------------- sheet and toasts ---- */
+
+.sheet { border-radius: 20px 20px 0 0; border-top: 5px solid var(--mod); }
+.scrim { background: rgba(16, 26, 46, .5); }
+
+/* Toasts sit just above the tabs, where the thumb already is, so Undo
+   is one short reach away. */
+.toast-host {
+  top: auto;
+  bottom: calc(var(--nav-height) + 14px + env(safe-area-inset-bottom, 0px));
+}
+.toast {
+  background: var(--navy);
+  color: var(--paper);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+:root[data-theme="dark"] .toast { background: #e9edf6; color: #101a2e; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .toast { background: #e9edf6; color: #101a2e; }
+}
+
+/* ------------------------------------------------ connection status ---- */
+
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  margin-right: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--money-tint);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.conn-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--money);
+  box-shadow: 0 0 0 0 var(--money);
+  animation: conn 2.4s ease-out infinite;
+}
+@keyframes conn {
+  0%   { box-shadow: 0 0 0 0 rgba(214, 154, 18, .55); }
+  70%  { box-shadow: 0 0 0 7px rgba(214, 154, 18, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(214, 154, 18, 0); }
+}
+
+.offline-ready { margin-top: 6px; }
+
+/* ------------------------------------------------------------ motion ---- */
+
+/* A new screen settles into place. */
+.main.is-entering { animation: enter .22s var(--ease) both; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* The item just added, ticked or brought back with Undo. */
+.row.is-fresh, .card.is-fresh { animation: fresh .6s var(--ease) both; }
+@keyframes fresh {
+  0%   { background: var(--mod-tint); transform: scale(.985); }
+  40%  { background: var(--mod-tint); transform: scale(1.01); }
+  100% { transform: none; }
+}
+.row.is-fresh .check.is-done { animation: tick .35s var(--ease) both; }
+@keyframes tick {
+  0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: none; }
+}
+.dot.is-fresh { animation: tick .35s var(--ease) both; }
+
+.sheet { animation: rise .24s var(--ease) both; }
+@keyframes rise { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+.toast { animation: rise .2s var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------- coach ---- */
+
+.insight { background: var(--surface); border-color: var(--line); }
+.insight-tag { text-transform: none; letter-spacing: 0; font-size: 12.5px; }

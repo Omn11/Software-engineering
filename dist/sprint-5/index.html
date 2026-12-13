@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Personal Manager: tasks, habits, budget, expenses and notes in one place. All data stays on your device.">
+  <title>Personal Manager, Sprint 5</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- DESIGN:BEGIN Sprint 5 visual layer (US55) -->
+  <link rel="stylesheet" href="css/design.css">
+  <!-- DESIGN:END -->
+  <!-- OFFLINE:BEGIN Sprint 4, US51: lets the app install and open offline -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#18233d">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <!-- OFFLINE:END -->
+</head>
+<body>
+  <!-- Every screen is drawn into this one element by js/app.js. -->
+  <div id="app"></div>
+
+  <!-- SCRIPTS:BEGIN  Sprint 5 build. Load order matters. -->
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/reminders.js"></script>
+  <script src="js/views/shared.js"></script>
+  <script src="js/views/onboarding.js"></script>
+  <script src="js/views/dashboard.js"></script>
+  <script src="js/views/tasks.js"></script>
+  <script src="js/views/habits.js"></script>
+  <script src="js/views/money.js"></script>
+  <script src="js/views/notes.js"></script>
+  <script src="js/views/settings.js"></script>
+  <script src="js/coach.js"></script>
+  <script src="js/views/coach.js"></script>
+  <script src="js/app.js"></script>
+  <!-- SCRIPTS:END -->
+</body>
+</html>
